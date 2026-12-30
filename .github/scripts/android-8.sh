@@ -18,7 +18,7 @@ opens() {
 }
 
 adb install apks/first.apk
-adb shell run-as "$id" sh -c "'echo kept > files/marker'"
+adb shell run-as "$id" sh -c "'mkdir -p files && echo kept > files/marker'"
 
 echo "A second build installs over the first one and keeps its files"
 adb install -r apks/second.apk

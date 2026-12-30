@@ -4,7 +4,7 @@ Update this in every milestone PR: the date, the PR, anything done differently f
 
 | Milestone | State | PR | Notes |
 |---|---|---|---|
-| A0 Foundation and speed check | built, waiting for the phone test | PR_LINK | 30 December 2026. Burak's numbers decide whether A1 starts |
+| A0 Foundation and speed check | built, waiting for the phone test | [2](https://github.com/HyperGrapher/zweisam-android/pull/2) | 30 December 2026. Burak's numbers decide whether A1 starts |
 | Web changes | not started | | |
 | A1 Look and sign-in | not started | | |
 | A2 Conversation | not started | | |
