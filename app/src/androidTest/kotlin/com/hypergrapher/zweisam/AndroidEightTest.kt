@@ -325,11 +325,16 @@ class AndroidEightTest {
     /** The clip as a kept recording, once or again and again until it is [seconds] long. */
     private fun keepRecording(seconds: Int) {
         val clip = runBlocking { checkNotNull(AppContainer(app, webUrl).models(Lang.Turkish)).clip() }
-        val samples = maxOf(clip.size, seconds * SAMPLE_RATE)
-        val pcm = ByteBuffer.allocate(samples * 2).order(ByteOrder.LITTLE_ENDIAN)
-        repeat(samples) { pcm.putShort((clip[it % clip.size] * 32_767).toInt().toShort()) }
-        app.container.recorder.file
-            .writeBytes(pcm.array())
+        val once = ByteBuffer.allocate(clip.size * 2).order(ByteOrder.LITTLE_ENDIAN)
+        clip.forEach { once.putShort((it * 32_767).toInt().toShort()) }
+        // Piece by piece, so that the test's own copy doesn't count as the app's memory.
+        var left = maxOf(once.capacity(), seconds * SAMPLE_RATE * 2)
+        app.container.recorder.file.outputStream().use { file ->
+            while (left > 0) {
+                file.write(once.array(), 0, minOf(left, once.capacity()))
+                left -= once.capacity()
+            }
+        }
     }
 
     /** `UiAutomation.grantRuntimePermission` needs Android 9. Reading to the end waits until the command is done. */

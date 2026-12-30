@@ -298,22 +298,34 @@ class VoiceViewModel(
         val ready = models.state.value as? ModelState.Ready ?: return download()
         talk =
             viewModelScope.launch {
-                val bytes =
-                    withContext(io) {
-                        // If the app closes during this too, the recording is not offered again.
-                        tried.createNewFile()
-                        recorder.file.readBytes()
-                    }
-                val samples = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
-                val total = samples.limit().toFloat() / SAMPLE_RATE
+                // If the app closes during this too, the recording is not offered again.
+                withContext(io) { tried.createNewFile() }
+                val total = (recorder.file.length() / BYTES_PER_SECOND.toFloat())
                 show(SpeechState.Writing(0f, total))
                 val recording = start(ready.files, CAREFUL)
-                while (recording != null && samples.hasRemaining()) {
-                    recording.push(FloatArray(minOf(SAMPLE_RATE, samples.remaining())) { samples.get() / FULL_SCALE })
-                }
+                if (recording != null) write(recording)
                 finish(recording, total, Selection(Int.MAX_VALUE, Int.MAX_VALUE))
             }
     }
+
+    /** One second at a time, so that five minutes take no more memory than one. */
+    private suspend fun write(recording: SpeechEngine.Transcription) =
+        withContext(io) {
+            val bytes = ByteArray(BYTES_PER_SECOND)
+            recorder.file.inputStream().use { file ->
+                while (true) {
+                    var filled = 0
+                    while (filled < bytes.size) {
+                        val read = file.read(bytes, filled, bytes.size - filled)
+                        if (read < 0) break
+                        filled += read
+                    }
+                    if (filled < 2) break
+                    val samples = ByteBuffer.wrap(bytes, 0, filled).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+                    recording.push(FloatArray(samples.limit()) { samples.get(it) / FULL_SCALE }).join()
+                }
+            }
+        }
 
     private fun discardRecording() {
         recorder.file.delete()

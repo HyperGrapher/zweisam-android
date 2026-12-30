@@ -2,6 +2,7 @@ package com.hypergrapher.zweisam.asr
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -122,7 +123,10 @@ class SpeechEngine(
             current = this
         }
 
-        /** 16 kHz, mono, -1 to 1. Don't change the array afterwards. */
+        /**
+         * 16 kHz, mono, -1 to 1. Don't change the array afterwards. Whoever has the sound faster than the phone can
+         * write it down waits for the [Job], or it all piles up in memory.
+         */
         fun push(pcm: FloatArray) =
             post {
                 if (handle != 0L) {
@@ -159,7 +163,7 @@ class SpeechEngine(
         }
 
         /** What goes wrong here is told by [finish]. */
-        private fun post(work: () -> Unit) {
+        private fun post(work: () -> Unit): Job =
             scope.launch {
                 if (failure != null) return@launch
                 try {
@@ -169,6 +173,5 @@ class SpeechEngine(
                     close()
                 }
             }
-        }
     }
 }
