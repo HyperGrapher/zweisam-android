@@ -10,16 +10,14 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.Serializable
 
 private const val AGAIN_MS = 5000L
 
@@ -28,7 +26,7 @@ class Backend(
     private val context: Context,
     private val client: ConvexClientWithAuth<Grant>,
     private val sessions: SessionStore,
-) {
+) : ChatBackend {
     /** Runs as long as the app: signs in to Convex while there is a session, and out when there is none. */
     suspend fun stayConnected() {
         var wasSignedIn = false
@@ -47,20 +45,51 @@ class Backend(
         while (!quietly { client.loginFromCache() }) delay(AGAIN_MS)
     }
 
-    /** Convex is there and knows us. */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    val live: Flow<Boolean> =
-        client.authState
-            .flatMapLatest { state -> if (state is AuthState.Authenticated) answers() else flowOf(false) }
-            .combine(client.webSocketStateFlow) { known, socket -> known && socket == WebSocketState.CONNECTED }
-            .distinctUntilChanged()
+    override val connected: Flow<Boolean> =
+        client.webSocketStateFlow.map { it == WebSocketState.CONNECTED }.distinctUntilChanged()
 
-    private fun answers(): Flow<Boolean> =
-        client
-            .subscribe<Settings>("settings:get")
-            .map { it.isSuccess }
-            .onStart { emit(false) }
-            .catch { emit(false) }
+    override fun newest(count: Int): Flow<MessagesPage> =
+        known {
+            client.subscribe<MessagesPage>(
+                "messages:list",
+                // The library would turn an Int into a 64-bit integer, which the backend refuses.
+                mapOf("paginationOpts" to mapOf("numItems" to count.toDouble(), "cursor" to null)),
+            )
+        }
+
+    override fun avatars(): Flow<Avatars> = known { client.subscribe<Avatars>("avatars:get") }
+
+    // Both answer null.
+    override suspend fun markRead(ids: List<String>) {
+        client.mutation<String?>("messages:markRead", mapOf("ids" to ids))
+    }
+
+    override suspend fun rate(
+        id: String,
+        rating: String,
+    ) {
+        client.mutation<String?>("messages:rate", mapOf("id" to id, "rating" to rating))
+    }
+
+    /** Before Convex knows us every function answers "Not signed in", so a query waits for that. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun <T> known(query: () -> Flow<Result<T>>): Flow<T> =
+        client.authState
+            .map { it is AuthState.Authenticated }
+            .distinctUntilChanged()
+            .flatMapLatest { known ->
+                if (!known) {
+                    emptyFlow()
+                } else {
+                    query()
+                        // An error is left out. The next answer comes by itself.
+                        .mapNotNull { it.getOrNull() }
+                        .retryWhen { _, _ ->
+                            delay(AGAIN_MS)
+                            true
+                        }
+                }
+            }
 
     /** The library throws its own errors when the connection has a problem. None of them may end the app. */
     private suspend fun quietly(block: suspend () -> Unit): Boolean =
@@ -73,8 +102,3 @@ class Backend(
             false
         }
 }
-
-@Serializable
-data class Settings(
-    val engine: String,
-)

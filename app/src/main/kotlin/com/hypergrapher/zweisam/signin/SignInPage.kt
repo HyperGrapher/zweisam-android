@@ -30,11 +30,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalAutofillManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
@@ -50,7 +47,7 @@ import com.hypergrapher.zweisam.ui.PasswordField
 import com.hypergrapher.zweisam.ui.PrimaryButton
 import com.hypergrapher.zweisam.ui.ProblemNote
 import com.hypergrapher.zweisam.ui.Zweisam
-import kotlin.math.hypot
+import com.hypergrapher.zweisam.ui.glow
 
 @Composable
 fun SignInPage(
@@ -159,21 +156,5 @@ private fun FoldingNote(text: String?) {
     if (text != null) last = text
     AnimatedVisibility(visible = text != null) {
         Box(Modifier.padding(top = 16.dp)) { ProblemNote(last.orEmpty()) }
-    }
-}
-
-/** Both colours, very soft, from two corners. */
-@Composable
-private fun Modifier.glow(): Modifier {
-    val colors = Zweisam.colors
-    return drawBehind {
-        drawRect(colors.background)
-        val reach = 0.58f * hypot(size.width, size.height)
-        for ((color, corner) in listOf(
-            colors.turquoisePale to Offset.Zero,
-            colors.tulipPale to Offset(size.width, size.height),
-        )) {
-            drawRect(Brush.radialGradient(listOf(color, color.copy(alpha = 0f)), corner, reach))
-        }
     }
 }
