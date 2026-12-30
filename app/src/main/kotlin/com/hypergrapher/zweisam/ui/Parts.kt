@@ -24,6 +24,7 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -44,6 +45,9 @@ fun SwitchOfTwo(
     first: String,
     second: String,
     firstChosen: Boolean,
+    /** The one that can't be chosen, if any. */
+    firstBlocked: Boolean = false,
+    secondBlocked: Boolean = false,
     onChoose: (first: Boolean) -> Unit,
 ) = Row(
     Modifier
@@ -53,20 +57,22 @@ fun SwitchOfTwo(
         .selectableGroup()
         .semantics { contentDescription = name },
 ) {
-    Choice(first, firstChosen) { onChoose(true) }
-    Choice(second, !firstChosen) { onChoose(false) }
+    Choice(first, firstChosen, firstBlocked) { onChoose(true) }
+    Choice(second, !firstChosen, secondBlocked) { onChoose(false) }
 }
 
 @Composable
 private fun Choice(
     text: String,
     chosen: Boolean,
+    blocked: Boolean,
     onClick: () -> Unit,
 ) = Box(
     Modifier
+        .alpha(if (blocked) 0.45f else 1f)
         .clip(RoundedCornerShape(9.dp))
         .background(if (chosen) Zweisam.colors.card else Color.Transparent)
-        .selectable(chosen, role = Role.RadioButton, onClick = onClick)
+        .selectable(chosen, enabled = !blocked, role = Role.RadioButton, onClick = onClick)
         .heightIn(min = 42.dp)
         .padding(horizontal = 13.dp),
     contentAlignment = Alignment.Center,

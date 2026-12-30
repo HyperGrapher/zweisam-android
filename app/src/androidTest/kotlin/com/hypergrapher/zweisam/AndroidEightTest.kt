@@ -191,11 +191,29 @@ class AndroidEightTest {
         rule.waitFor(t.copied)
         assertEquals("${FakeChat.SECRET} 499\n\nMesaj 499", copied())
 
+        // Written, translated and sent, with this Android's keyboard.
+        rule.onNodeWithText(t.write).performClick()
+        rule.onNodeWithContentDescription(t.write).performTextInput("${FakeChat.SECRET} yazdım")
+        rule.onNodeWithText(t.translate).performClick()
+        rule.waitFor(t.willRead)
+        rule.onNodeWithText(t.send).performClick()
+        rule.waitUntil(30_000) { chat.sent.value.size == 1 }
+        assertEquals(
+            "Übersetzt: ${FakeChat.SECRET} yazdım",
+            chat.sent.value
+                .single()
+                .translated,
+        )
+        // Something unfinished stays behind, for signing out to remove.
+        rule.waitFor(t.write)
+        rule.onNodeWithText(t.write).performClick()
+        rule.onNodeWithContentDescription(t.write).performTextInput("${FakeChat.SECRET} yarım")
+
         // Opened again with no connection: still there, with a notice.
         activity?.close()
         openChat(FakeChat(500, answering = false))
-        rule.waitFor("Mesaj 500")
         rule.waitFor(t.offline)
+        rule.waitFor("${FakeChat.SECRET} yarım")
 
         runBlocking { app.container.sessions.signOut() }
         rule.waitFor(t.signInTitle)

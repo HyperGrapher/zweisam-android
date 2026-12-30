@@ -21,11 +21,14 @@ import com.hypergrapher.zweisam.asr.Lang
 import com.hypergrapher.zweisam.chat.ChatPage
 import com.hypergrapher.zweisam.chat.ChatViewModel
 import com.hypergrapher.zweisam.crash.CrashScreen
+import com.hypergrapher.zweisam.dock.DockViewModel
 import com.hypergrapher.zweisam.signin.SignInPage
 import com.hypergrapher.zweisam.signin.SignInViewModel
 import com.hypergrapher.zweisam.speech.SpeedPage
 import com.hypergrapher.zweisam.speech.SpeedViewModel
+import com.hypergrapher.zweisam.store.toRow
 import com.hypergrapher.zweisam.ui.ZweisamTheme
+import kotlinx.coroutines.flow.map
 import java.util.Locale
 
 private const val FADE_MS = 220
@@ -99,9 +102,20 @@ private fun Pages(container: AppContainer) {
                         // One for each signing in: the next one starts empty.
                         val chat =
                             viewModel(key = "chat-${System.identityHashCode(now)}") {
-                                ChatViewModel(container.messages, container.chat, container.online)
+                                ChatViewModel(
+                                    container.messages,
+                                    container.chat,
+                                    container.online,
+                                    unsent =
+                                        container.outbox.unsent.map { rows -> rows.map { it.toRow(now.person) } },
+                                    stuck = container.outbox.stuck,
+                                )
                             }
-                        ChatPage(chat, now.person, container::signOut, openSpeed)
+                        val writing =
+                            viewModel(key = "dock-${System.identityHashCode(now)}") {
+                                with(container) { DockViewModel(drafts, outbox, this.chat, online) }
+                            }
+                        ChatPage(chat, writing, now.person, container::signOut, openSpeed)
                     }
                 }
             }

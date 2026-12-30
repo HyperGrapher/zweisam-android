@@ -1,0 +1,299 @@
+package com.hypergrapher.zweisam.dock
+
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.hypergrapher.zweisam.Person
+import com.hypergrapher.zweisam.asr.Lang
+import com.hypergrapher.zweisam.backend.Progress
+import com.hypergrapher.zweisam.ui.DecorativeIcon
+import com.hypergrapher.zweisam.ui.GhostButton
+import com.hypergrapher.zweisam.ui.Header
+import com.hypergrapher.zweisam.ui.IconButton
+import com.hypergrapher.zweisam.ui.Icons
+import com.hypergrapher.zweisam.ui.LocalCopy
+import com.hypergrapher.zweisam.ui.PrimaryButton
+import com.hypergrapher.zweisam.ui.WarnNote
+import com.hypergrapher.zweisam.ui.Zweisam
+
+/** What the dock can ask for. */
+class DockEvents(
+    val open: () -> Unit = {},
+    val full: (Boolean) -> Unit = {},
+    val discard: () -> Unit = {},
+    val translate: () -> Unit = {},
+    val choose: (Engine) -> Unit = {},
+    val again: () -> Unit = {},
+    val differently: () -> Unit = {},
+    val compare: () -> Unit = {},
+    val checkBack: () -> Unit = {},
+    val write: () -> Unit = {},
+    val send: () -> Unit = {},
+)
+
+/** From this many characters on, the box counts them. */
+private const val COUNT_FROM = 7000
+private val corners = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
+
+/**
+ * Everything between writing and copying happens here, without a new page. The full-height editor is [Editor], which
+ * covers the conversation instead.
+ */
+@Composable
+fun Dock(
+    state: DockState,
+    field: TextFieldState,
+    progress: Progress?,
+    focus: Int,
+    me: Person,
+    events: DockEvents,
+    modifier: Modifier = Modifier,
+) = Column(
+    modifier
+        .fillMaxWidth()
+        .background(Zweisam.colors.card, corners)
+        .border(1.dp, Zweisam.colors.border, corners)
+        .clip(corners)
+        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+        .animateContentSize(tween(200))
+        .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 14.dp),
+    verticalArrangement = Arrangement.spacedBy(12.dp),
+) {
+    when (state.mode) {
+        Mode.Idle -> Idle(state.text, events.open)
+        Mode.Typing -> Writer(state, field, focus, me, events)
+        Mode.Translating -> Translating(state, progress, me)
+        Mode.Preview -> Preview(state, me, events)
+        Mode.Compare -> Comparing(state, me, events)
+        Mode.Error -> Failed(state, events)
+    }
+}
+
+@Composable
+private fun Idle(
+    text: String,
+    onOpen: () -> Unit,
+) {
+    val t = LocalCopy.current
+    val shape = RoundedCornerShape(26.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Zweisam.colors.background)
+            .border(1.dp, Zweisam.colors.border, shape)
+            .clickable(role = Role.Button, onClick = onOpen)
+            .heightIn(min = 52.dp)
+            .padding(horizontal = 18.dp, vertical = 12.dp),
+        Arrangement.spacedBy(12.dp),
+        Alignment.CenterVertically,
+    ) {
+        DecorativeIcon(Icons.Pen, 20.dp, Zweisam.colors.primary)
+        Text(
+            text.ifEmpty { t.write },
+            color = if (text.isEmpty()) Zweisam.colors.mutedForeground else Zweisam.colors.foreground,
+            style = Zweisam.type.field,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun ColumnScope.Writer(
+    state: DockState,
+    field: TextFieldState,
+    focus: Int,
+    me: Person,
+    events: DockEvents,
+) {
+    val t = LocalCopy.current
+    val touches = remember { MutableInteractionSource() }
+    val focused by touches.collectIsFocusedAsState()
+    val shape = RoundedCornerShape(16.dp)
+    Box(
+        Modifier
+            .weight(1f, fill = false)
+            .fillMaxWidth()
+            .background(Zweisam.colors.background, shape)
+            .border(
+                if (focused) 2.dp else 1.dp,
+                if (focused) Zweisam.colors.primary else Zweisam.colors.border,
+                shape,
+            ),
+    ) {
+        Writing(
+            field,
+            t.write,
+            focus,
+            me,
+            Zweisam.type.field,
+            TextFieldLineLimits.MultiLine(minHeightInLines = 3, maxHeightInLines = 6),
+            Modifier.fillMaxWidth().padding(start = 14.dp, end = 52.dp, top = 12.dp, bottom = 12.dp),
+            touches,
+        )
+        Box(Modifier.align(Alignment.TopEnd)) {
+            IconButton(Icons.Grow, t.fullScreen, { events.full(true) })
+        }
+    }
+    Limit(state.text)
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        GhostButton(t.cancel, events.discard)
+        PrimaryButton(t.translate, events.translate, enabled = canTranslate(state.text))
+    }
+}
+
+/** The text over the whole height. Text, cursor and undo are the same as in the small box. */
+@Composable
+fun Editor(
+    state: DockState,
+    field: TextFieldState,
+    focus: Int,
+    me: Person,
+    events: DockEvents,
+    modifier: Modifier = Modifier,
+) = Column(modifier.fillMaxSize().background(Zweisam.colors.background)) {
+    val t = LocalCopy.current
+    Header(
+        t.editText,
+        start = { IconButton(Icons.Shrink, t.shrink, { events.full(false) }) },
+        subtitle = t.words(countWords(state.text)),
+    )
+    Writing(
+        field,
+        t.editText,
+        focus,
+        me,
+        Zweisam.type.field.copy(fontSize = 17.sp, lineHeight = 26.4.sp),
+        TextFieldLineLimits.MultiLine(),
+        Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+        remember { MutableInteractionSource() },
+    )
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(Zweisam.colors.card)
+            .windowInsetsPadding(
+                WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+            ).padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Limit(state.text)
+        PrimaryButton(t.translate, events.translate, Modifier.fillMaxWidth(), enabled = canTranslate(state.text))
+    }
+}
+
+@Composable
+private fun Writing(
+    field: TextFieldState,
+    name: String,
+    focus: Int,
+    me: Person,
+    style: TextStyle,
+    lines: TextFieldLineLimits,
+    modifier: Modifier,
+    touches: MutableInteractionSource,
+) {
+    val requester = remember { FocusRequester() }
+    LaunchedEffect(focus) { if (focus > 0) requester.requestFocus() }
+    BasicTextField(
+        field,
+        Modifier.focusRequester(requester).semantics { contentDescription = name }.then(modifier),
+        textStyle = style.copy(color = Zweisam.colors.foreground),
+        cursorBrush = SolidColor(Zweisam.colors.primary),
+        lineLimits = lines,
+        interactionSource = touches,
+        // So the keyboard suggests words of the right language.
+        keyboardOptions =
+            KeyboardOptions(
+                capitalization = KeyboardCapitalization.Sentences,
+                hintLocales = LocaleList(if (me.lang == Lang.Turkish) "tr" else "de"),
+            ),
+        decorator = { text ->
+            Box {
+                if (field.text.isEmpty()) {
+                    Text(LocalCopy.current.write, color = Zweisam.colors.mutedForeground, style = style)
+                }
+                text()
+            }
+        },
+    )
+}
+
+/** How close the text is to the most that can be translated. */
+@Composable
+private fun Limit(text: String) {
+    val length = text.trim().length
+    if (length > MAX_TEXT) {
+        WarnNote(LocalCopy.current.tooLong)
+    } else if (length >= COUNT_FROM) {
+        Text(
+            "$length / $MAX_TEXT",
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            color = Zweisam.colors.mutedForeground,
+            style = Zweisam.type.label.copy(fontFeatureSettings = "tnum"),
+        )
+    }
+}
+
+private fun canTranslate(text: String) = text.isNotBlank() && text.trim().length <= MAX_TEXT
+
+private val word = Regex("\\S+")
+
+fun countWords(text: String) = word.findAll(text).count()
+
+/** A small button in the dock's card, in a muted shape of its own. */
+@Composable
+internal fun Modifier.chip(onClick: () -> Unit) =
+    clip(RoundedCornerShape(50))
+        .background(Zweisam.colors.muted)
+        .clickable(role = Role.Button, onClick = onClick)
+        .heightIn(min = 44.dp)
+        .padding(horizontal = 14.dp)

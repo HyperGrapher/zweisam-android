@@ -13,9 +13,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.withContext
 
@@ -59,6 +59,49 @@ class Backend(
 
     override fun avatars(): Flow<Avatars> = known { client.subscribe<Avatars>("avatars:get") }
 
+    override val ready: Flow<Boolean> =
+        client.authState.map { it is AuthState.Authenticated }.distinctUntilChanged()
+
+    override fun engine(): Flow<String> = known { client.subscribe<Settings>("settings:get") }.map { it.engine }
+
+    override suspend fun setEngine(engine: String) {
+        client.mutation<String?>("settings:setEngine", mapOf("engine" to engine))
+    }
+
+    override suspend fun translate(
+        text: String,
+        engine: String,
+        jobId: String,
+        direction: String,
+        avoid: String?,
+    ): Translation {
+        val args = mapOf("text" to text, "engine" to engine, "jobId" to jobId, "direction" to direction)
+        return client.action<Translation>("translate:run", if (avoid == null) args else args + ("avoid" to avoid))
+    }
+
+    override fun progress(jobId: String): Flow<Progress?> =
+        known { client.subscribe<Progress?>("translate:progress", mapOf("jobId" to jobId)) }
+
+    override suspend fun send(
+        clientId: String,
+        original: String,
+        translated: String,
+        engine: String,
+        input: String,
+    ) {
+        // Answers the message's id.
+        client.mutation<String>(
+            "messages:send",
+            mapOf(
+                "clientId" to clientId,
+                "original" to original,
+                "translated" to translated,
+                "engine" to engine,
+                "input" to input,
+            ),
+        )
+    }
+
     // Both answer null.
     override suspend fun markRead(ids: List<String>) {
         client.mutation<String?>("messages:markRead", mapOf("ids" to ids))
@@ -74,16 +117,15 @@ class Backend(
     /** Before Convex knows us every function answers "Not signed in", so a query waits for that. */
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun <T> known(query: () -> Flow<Result<T>>): Flow<T> =
-        client.authState
-            .map { it is AuthState.Authenticated }
-            .distinctUntilChanged()
+        ready
             .flatMapLatest { known ->
                 if (!known) {
                     emptyFlow()
                 } else {
                     query()
                         // An error is left out. The next answer comes by itself.
-                        .mapNotNull { it.getOrNull() }
+                        .filter { it.isSuccess }
+                        .map { it.getOrThrow() }
                         .retryWhen { _, _ ->
                             delay(AGAIN_MS)
                             true
