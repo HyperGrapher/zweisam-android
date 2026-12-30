@@ -80,7 +80,7 @@ jobs:
       - if: steps.model.outputs.cache-hit != 'true'
         run: |
           mkdir -p web/asr/c2e03f2 web/asr/clips
-          from=https://raw.githubusercontent.com/HyperGrapher/zweisam-stt/main/public
+          from=https://raw.githubusercontent.com/HyperGrapher/zweisam-stt/063b2a75e127178d92bead0ca64f06c909fe5564/public
           for file in asr/c2e03f2/{tr-az.tzf,silero_vad.onnx,tinypar.tpar}.gz asr/clips/tr.wav; do
             curl -fsS --retry 5 -o "web/$file" "$from/$file"
           done
