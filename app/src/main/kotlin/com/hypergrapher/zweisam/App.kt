@@ -11,5 +11,6 @@ class App : Application() {
         super.onCreate()
         CrashReport.install(this)
         container = AppContainer(this)
+        container.start()
     }
 }

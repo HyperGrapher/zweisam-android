@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
@@ -35,30 +36,55 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** A header and below it a page that scrolls. */
+private val sides = WindowInsetsSides.Horizontal
+
+/** The bar at the top: something before the title, the title, and what else fits behind it. */
+@Composable
+fun Header(
+    title: String,
+    start: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    end: @Composable () -> Unit = {},
+) = Column(modifier.fillMaxWidth().background(Zweisam.colors.card)) {
+    Row(
+        Modifier
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(sides + WindowInsetsSides.Top))
+            .heightIn(min = 64.dp)
+            .padding(start = 6.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        start()
+        Column(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) {
+            Text(title, style = Zweisam.type.pageTitle)
+            if (subtitle != null) {
+                Text(
+                    subtitle,
+                    color = Zweisam.colors.mutedForeground,
+                    style =
+                        Zweisam.type.pageTitle.copy(
+                            fontSize = 13.5.sp,
+                            lineHeight = 16.2.sp,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                )
+            }
+        }
+        end()
+    }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Zweisam.colors.border))
+}
+
+/** A page over the conversation: title, back button, and below it what scrolls. */
 @Composable
 fun Page(
     title: String,
-    start: @Composable () -> Unit,
+    onBack: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val colors = Zweisam.colors
-    val sides = WindowInsetsSides.Horizontal
-    Column(Modifier.fillMaxSize().background(colors.background)) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .background(colors.card)
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(sides + WindowInsetsSides.Top))
-                .heightIn(min = 65.dp)
-                .padding(start = 6.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            start()
-            Text(title, Modifier.weight(1f).semantics { heading() }, style = Zweisam.type.pageTitle)
-        }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border))
+    Column(Modifier.fillMaxSize().background(Zweisam.colors.background)) {
+        Header(title, start = { IconButton(Icons.Back, LocalCopy.current.back, onBack) })
         Column(
             Modifier
                 .weight(1f)
@@ -77,18 +103,40 @@ fun Page(
 fun Problem(
     title: String,
     text: String? = null,
+) = Note(Zweisam.colors.destructiveTint, LiveRegionMode.Assertive) {
+    val style = Zweisam.type.small.copy(color = Zweisam.colors.destructive)
+    Text(title, style = style.copy(fontWeight = FontWeight.Bold))
+    if (text != null) Text(text, style = style)
+}
+
+/** One plain sentence about what went wrong. */
+@Composable
+fun ProblemNote(text: String) =
+    Note(Zweisam.colors.destructiveTint, LiveRegionMode.Assertive) {
+        Text(text, color = Zweisam.colors.destructive, style = Zweisam.type.small)
+    }
+
+/** Something to know, but nothing is broken. */
+@Composable
+fun WarnNote(text: String) =
+    Note(Zweisam.colors.warnTint, LiveRegionMode.Polite) {
+        Text(text, color = Zweisam.colors.warnInk, style = Zweisam.type.small)
+    }
+
+@Composable
+private fun Note(
+    background: Color,
+    urgency: LiveRegionMode,
+    content: @Composable ColumnScope.() -> Unit,
 ) = Column(
     Modifier
         .fillMaxWidth()
         .clip(RoundedCornerShape(14.dp))
-        .background(Zweisam.colors.destructiveTint)
+        .background(background)
         .padding(horizontal = 14.dp, vertical = 12.dp)
-        .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Assertive },
-) {
-    val style = Zweisam.type.body.copy(fontSize = 15.sp, lineHeight = 21.75.sp, color = Zweisam.colors.destructive)
-    Text(title, style = style.copy(fontWeight = FontWeight.Bold))
-    if (text != null) Text(text, style = style)
-}
+        .semantics(mergeDescendants = true) { liveRegion = urgency },
+    content = content,
+)
 
 /** From 0 to 1. */
 @Composable

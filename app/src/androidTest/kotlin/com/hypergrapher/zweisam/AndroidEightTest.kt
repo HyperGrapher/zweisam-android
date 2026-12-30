@@ -4,20 +4,29 @@ import android.Manifest
 import android.content.ClipboardManager
 import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.os.ParcelFileDescriptor.AutoCloseInputStream
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hypergrapher.zweisam.asr.ASR_VERSION
 import com.hypergrapher.zweisam.asr.Lang
 import com.hypergrapher.zweisam.asr.ModelState
 import com.hypergrapher.zweisam.text.copyFor
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -41,7 +50,10 @@ class AndroidEightTest {
     private var activity: ActivityScenario<MainActivity>? = null
 
     @Before
-    fun clean() = app.container.crashReport.delete()
+    fun clean() {
+        app.container.crashReport.delete()
+        runBlocking { app.container.sessions.signOut() }
+    }
 
     @After
     fun close() {
@@ -52,6 +64,7 @@ class AndroidEightTest {
     fun replacesADamagedModelWritesDownTheTurkishClipAndListens() {
         damageTheModel()
         open(webUrl)
+        openSpeedPage()
         runSpeedTest()
         rule.onNodeWithText(t.copyResults).performClick()
         rule.waitFor(t.copied)
@@ -75,6 +88,7 @@ class AndroidEightTest {
     fun offersAnotherTryWithoutAConnection() {
         File(app.noBackupFilesDir, "asr/$ASR_VERSION").deleteRecursively()
         open("http://10.0.2.2:9")
+        openSpeedPage()
         rule.onNodeWithText(t.speedStart).performClick()
         rule.waitFor(t.modelFailed)
         rule.onNodeWithText(t.tryAgain).performClick()
@@ -91,8 +105,52 @@ class AndroidEightTest {
         val expected = "Android 8.0.0\njava.lang.NoSuchFieldError: No static field EPOCH\n  at com.hypergrapher."
         assertTrue(copied(), expected in copied())
         rule.onNodeWithText(t.close).performClick()
-        rule.waitFor(t.speedStart)
+        rule.waitFor(t.signIn)
         assertEquals(null, app.container.crashReport.read())
+    }
+
+    /** With the real key store, the real Convex library and a small web app of its own. */
+    @Test
+    fun signsInStaysSignedInAndLeavesNothingBehind() {
+        val web = FakeWebApp()
+        try {
+            open(web.url, web.url)
+            rule.onNodeWithContentDescription(t.email).performTextInput("burak@example.com")
+            rule.onNodeWithContentDescription(t.password).performTextInput("wrong")
+            rule.onNodeWithText(t.signIn).performClick()
+            rule.waitFor(t.signInWrong)
+            rule.onNodeWithContentDescription(t.password).performTextReplacement(FakeWebApp.PASSWORD)
+            rule.onNodeWithText(t.signIn).performClick()
+            rule.waitFor(t.emptyTitle)
+            // The native library knocks at Convex's door, so all of it works on this Android.
+            rule.waitUntil(30_000) { web.convexWasCalled }
+            val secrets = listOf(FakeWebApp.PASSWORD, FakeWebApp.SESSION, FakeWebApp.TOKEN)
+            val leaks =
+                app.dataDir
+                    .walk()
+                    .filter { it.isFile }
+                    .filter { file -> secrets.any { it in file.readText() } }
+            assertEquals(emptyList<File>(), leaks.toList())
+
+            // Opened again while the web app doesn't answer: still the conversation.
+            activity?.close()
+            web.mode = FakeWebApp.Mode.Broken
+            app.container.recorder.file
+                .writeText("voice")
+            open(web.url, web.url)
+            rule.waitFor(t.emptyTitle)
+
+            // The password is a new one.
+            web.mode = FakeWebApp.Mode.SignedOut
+            rule.waitFor(t.signInTitle)
+            assertFalse(
+                app.container.recorder.file
+                    .exists(),
+            )
+            assertFalse(File(app.noBackupFilesDir, "session").exists())
+        } finally {
+            web.close()
+        }
     }
 
     /** Files of the right size with nothing useful in them. The engine has to refuse them without a crash. */
@@ -103,9 +161,21 @@ class AndroidEightTest {
         assertTrue(AppContainer(app, webUrl).models.state.value is ModelState.Ready)
     }
 
-    private fun open(url: String) {
-        app.container = AppContainer(app, url)
+    private fun open(
+        url: String,
+        convexUrl: String = "",
+    ) {
+        app.container = AppContainer(app, url, convexUrl)
+        app.container.start()
         activity = ActivityScenario.launch(MainActivity::class.java)
+    }
+
+    /** A long press on the logo. */
+    private fun openSpeedPage() {
+        val logo =
+            SemanticsMatcher("logo") { it.config.getOrNull(SemanticsActions.OnLongClick)?.label == t.speedTitle }
+        rule.onNode(logo).performSemanticsAction(SemanticsActions.OnLongClick)
+        rule.waitFor(t.speedStart)
     }
 
     private fun runSpeedTest() {

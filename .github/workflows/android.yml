@@ -69,7 +69,8 @@ jobs:
           set -o pipefail
           mkdir apks
           build() { APP_VERSION_CODE=$1 ./gradlew "${@:3}" 2>&1 | tee -a android-8.log; cp $2 "apks/$name.apk"; }
-          name=shrunk build 2 "app/build/outputs/apk/release/*.apk" :app:assembleRelease -Pzweisam.abis=x86_64
+          # With an address where nobody answers, so that this build opens the Convex library too.
+          name=shrunk CONVEX_URL=http://127.0.0.1:9 build 2 "app/build/outputs/apk/release/*.apk" :app:assembleRelease -Pzweisam.abis=x86_64
           name=first build 1 "app/build/outputs/apk/debug/*.apk" :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Speech model
         id: model
@@ -122,7 +123,7 @@ jobs:
     timeout-minutes: 30
     outputs:
       signed: ${{ steps.build.outputs.signed }}
-      address: ${{ steps.build.outputs.address }}
+      missing: ${{ steps.build.outputs.missing }}
       tag: ${{ steps.name.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
@@ -152,8 +153,9 @@ jobs:
         env:
           APP_VERSION_CODE: ${{ github.run_number }}
           APP_VERSION_NAME: ${{ steps.name.outputs.version }}
-          # Not a secret, but it works from either tab of the settings.
+          # Not secret, but they work from either tab of the settings.
           WEB_URL: ${{ vars.WEB_URL || secrets.WEB_URL }}
+          CONVEX_URL: ${{ vars.CONVEX_URL || secrets.CONVEX_URL }}
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -168,9 +170,9 @@ jobs:
             signed=true
           fi
           unset KEYSTORE
-          export WEB_URL="${WEB_URL%/}"
+          export WEB_URL="${WEB_URL%/}" CONVEX_URL="${CONVEX_URL%/}"
           echo "signed=$signed" >> "$GITHUB_OUTPUT"
-          echo "address=$([ -n "$WEB_URL" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "missing=$([ -n "$WEB_URL" ] || echo "WEB_URL ")$([ -n "$CONVEX_URL" ] || echo "CONVEX_URL")" >> "$GITHUB_OUTPUT"
           # Without the configuration cache, which would keep the passwords in a file.
           ./gradlew :app:assembleRelease --no-configuration-cache 2>&1 | tee apk.log
           mkdir out
@@ -231,7 +233,7 @@ jobs:
           SHA: ${{ github.event.pull_request.head.sha }}
           TAG: ${{ needs.apk.outputs.tag }}
           SIGNED: ${{ needs.apk.outputs.signed }}
-          ADDRESS: ${{ needs.apk.outputs.address }}
+          MISSING: ${{ needs.apk.outputs.missing }}
           CHECK: ${{ needs.check.result }}
           ANDROID8: ${{ needs.android-8.result }}
           APK: ${{ needs.apk.result }}
@@ -256,8 +258,8 @@ jobs:
               echo "⚠️ The signing secrets are missing, so this APK has a throwaway key. The next one will not install over it."
               echo
             fi
-            if [ "$ADDRESS" = false ]; then
-              echo "⚠️ \`WEB_URL\` is missing, so the app can't load the speech model."
+            if [ -n "$MISSING" ]; then
+              echo "⚠️ Missing in the repository settings: $MISSING. Without them nobody can sign in."
               echo
             fi
             cat summaries/summary-*.md 2> /dev/null || true

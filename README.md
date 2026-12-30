@@ -2,7 +2,7 @@
 
 The Android app for [Zweisam](https://github.com/HyperGrapher/zweisam-stt), a chat for two people in Turkish and German. Kotlin and Jetpack Compose. It shares messages, names and settings with the web app.
 
-So far there is a speed test for the speech recognition (A0). The APK of every pull request is under [Releases](https://github.com/HyperGrapher/zweisam-android/releases).
+So far there are the sign-in (A1) and a speed test for the speech recognition (A0). The APK of every pull request is under [Releases](https://github.com/HyperGrapher/zweisam-android/releases).
 
 The plan is in [docs/plan](docs/plan/README.md), the screens are in [docs/mockups](docs/mockups/README.md).
 
