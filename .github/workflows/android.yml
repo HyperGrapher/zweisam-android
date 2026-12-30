@@ -63,14 +63,14 @@ jobs:
         run: |
           [ -d "$ANDROID_HOME/ndk/$NDK" ] || (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK" > /dev/null
           cd asr/native/bridge && rustup toolchain install
-      - name: Build
+      # Only for the emulator, which has another processor than the phone. Never published.
+      - name: Build for the emulator
         run: |
           set -o pipefail
           mkdir apks
           build() { APP_VERSION_CODE=$1 ./gradlew "${@:3}" 2>&1 | tee -a android-8.log; cp $2 "apks/$name.apk"; }
-          name=shrunk build 3 "app/build/outputs/apk/release/*.apk" :app:assembleRelease -Pzweisam.abis=x86_64
-          name=first build 1 "app/build/outputs/apk/debug/*.apk" :app:assembleDebug
-          name=second build 2 "app/build/outputs/apk/debug/*.apk" :app:assembleDebug :app:assembleDebugAndroidTest
+          name=shrunk build 2 "app/build/outputs/apk/release/*.apk" :app:assembleRelease -Pzweisam.abis=x86_64
+          name=first build 1 "app/build/outputs/apk/debug/*.apk" :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Speech model
         id: model
         uses: actions/cache@v4

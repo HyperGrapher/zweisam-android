@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs while the emulator is open. Expects three builds in apks/ and the web app's files at :8000.
+# Runs while the emulator is open. Expects two builds in apks/ and the web app's files at :8000.
 set -euo pipefail
 id=com.hypergrapher.zweisam
 
@@ -19,15 +19,14 @@ opens() {
 adb install apks/first.apk
 adb shell run-as "$id" sh -c "'mkdir -p files && echo kept > files/marker'"
 
-echo "A second build installs over the first one and keeps its files"
-adb install -r apks/second.apk
-[ "$(version)" = 2 ] || { echo "FAILED: the second build did not replace the first one"; exit 1; }
-adb shell run-as "$id" cat files/marker | grep -q kept || { echo "FAILED: the update lost files"; exit 1; }
-
-echo "The shrunk build, as it is on the phone, but for this processor"
+echo "The shrunk build, as it is on the phone but for this processor, installs over the first one and keeps its files"
 adb install -r apks/shrunk.apk
-[ "$(version)" = 3 ] || { echo "FAILED: the shrunk build did not install"; exit 1; }
+[ "$(version)" = 2 ] || { echo "FAILED: the second build did not replace the first one"; exit 1; }
 opens "the shrunk build"
+# run-as works only in debug builds, so this looks as root.
+adb root
+adb wait-for-device
+adb shell cat "/data/data/$id/files/marker" | grep -q kept || { echo "FAILED: the update lost files"; exit 1; }
 adb uninstall "$id"
 
 ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.webUrl=http://10.0.2.2:8000

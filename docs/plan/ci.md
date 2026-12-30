@@ -16,6 +16,7 @@ On a pull request to `main` and on a push to `main`.
 | `publish` | After the other three. For a pull request a pre-release `dev-pr-<n>`, replaced with every push and deleted when it closes. For `main` a release `v0.1.<n>` |
 | `report` | One comment in the pull request, always the same one: result, link to the APK, failed tests by name |
 
+- Every release holds one APK, `arm64-v8a`, for Burak's phone. Susi uses the web app. The two builds for the emulator are never published.
 - `versionCode` is the run number, so a newer build always installs over an older one.
 - Build with R8 in both cases, so that the APK Burak tests is the one he keeps.
 - Lint: `NewApi`, `MissingPermission` and `InlinedApi` are errors, `checkDependencies = true`.

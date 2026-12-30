@@ -2,6 +2,8 @@ package com.hypergrapher.zweisam
 
 import android.Manifest
 import android.content.ClipboardManager
+import android.content.pm.PackageManager.PERMISSION_GRANTED
+import android.os.ParcelFileDescriptor.AutoCloseInputStream
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
@@ -56,7 +58,7 @@ class AndroidEightTest {
         assertTrue(copied(), SENTENCE in copied())
 
         // The emulator has no voice. What counts is that recording works and comes to an end.
-        instrumentation.uiAutomation.grantRuntimePermission(app.packageName, Manifest.permission.RECORD_AUDIO)
+        allowMicrophone()
         rule.onNodeWithText(t.speakTen).performClick()
         rule.waitUntil(60_000) {
             rule.has(t.nothingHeard) || rule.has(t.ownVoice("0:10"))
@@ -110,6 +112,13 @@ class AndroidEightTest {
         rule.onNodeWithText(t.speedStart).performClick()
         rule.waitUntil(300_000) { rule.has(t.copyResults) || rule.has(t.tryAgain) }
         rule.onNodeWithText(t.copyResults).assertExists()
+    }
+
+    /** `UiAutomation.grantRuntimePermission` needs Android 9. Reading to the end waits until the command is done. */
+    private fun allowMicrophone() {
+        val command = "pm grant ${app.packageName} ${Manifest.permission.RECORD_AUDIO}"
+        AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use { it.readBytes() }
+        assertEquals(PERMISSION_GRANTED, app.checkSelfPermission(Manifest.permission.RECORD_AUDIO))
     }
 
     private fun copied(): String {
