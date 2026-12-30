@@ -50,6 +50,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.unifiedpush.android.connector.UnifiedPush
 import org.unifiedpush.android.connector.keys.DefaultKeyManager
 import java.io.File
 import java.io.RandomAccessFile
@@ -149,12 +150,16 @@ class AndroidEightTest {
         val push = Intent("org.unifiedpush.android.connector.PUSH_EVENT").setPackage(context.packageName)
         assertEquals(1, context.packageManager.queryIntentServices(push, 0).size)
 
-        val keys = DefaultKeyManager(context).apply { generate("test") }
-        val set = keys.getPublicKeySet("test")!!
-        // The patterns of `convex/push.ts`.
-        assertTrue(Regex("^[\\w-]{87}=?$").matches(set.pubKey))
-        assertTrue(Regex("^[\\w-]{22}(==)?$").matches(set.auth))
-        keys.delete("test")
+        // The library makes keys when it signs up. This signs up with a made-up server key.
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            UnifiedPush.saveDistributor(context, context.packageName)
+            UnifiedPush.register(context, "test", vapid = "B" + "A".repeat(86))
+            val set = DefaultKeyManager(context).getPublicKeySet("test")!!
+            // The patterns of `convex/push.ts`.
+            assertTrue(Regex("^[\\w-]{87}=?$").matches(set.pubKey))
+            assertTrue(Regex("^[\\w-]{22}(==)?$").matches(set.auth))
+            UnifiedPush.unregister(context, "test")
+        }
 
         val notifications = Notifications(context)
         notifications.show(Lang.Turkish, "Yeni mesaj", 2)

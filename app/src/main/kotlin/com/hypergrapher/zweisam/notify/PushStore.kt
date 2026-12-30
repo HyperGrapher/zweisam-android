@@ -2,12 +2,11 @@ package com.hypergrapher.zweisam.notify
 
 import android.content.Context
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStoreFile
+import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -68,7 +67,9 @@ class PushStore(
     }
 
     companion object {
-        fun open(context: Context) =
-            PushStore(PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("push") })
+        fun open(context: Context) = PushStore(context.applicationContext.pushData)
     }
 }
+
+/** Once per app: a second one for the same file throws. */
+private val Context.pushData by preferencesDataStore("push")
