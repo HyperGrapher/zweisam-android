@@ -1,0 +1,24 @@
+# Gradle, Android, Rust
+.gradle/
+.kotlin/
+build/
+target/
+local.properties
+*.apk
+*.aab
+captures/
+
+# Signing and secrets. The repository is public.
+*.jks
+*.keystore
+*.p12
+.env
+.env.*
+
+# IDE, system
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+__pycache__/

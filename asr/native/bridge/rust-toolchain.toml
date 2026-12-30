@@ -1,0 +1,5 @@
+# rustup installs this by itself, also in CI.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+targets = ["aarch64-linux-android", "x86_64-linux-android"]

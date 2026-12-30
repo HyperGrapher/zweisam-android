@@ -61,6 +61,7 @@ These build together today, on GitHub and for this phone.
 | coroutines, serialization | 1.11.0, 1.13.0 |
 | Room, DataStore | 2.8.5, 1.3.0 |
 | Coil with OkHttp (pictures) | 3.7.0 |
+| OkHttp (speech model) | 5.5.1 |
 | exifinterface | 1.4.2 |
 | `dev.convex:android-convexmobile`, as `@aar` with `isTransitive = true` | 0.9.0 |
 | UnifiedPush connector, embedded FCM distributor (A6) | 3.3.6, 3.1.0 |
@@ -78,16 +79,18 @@ Things that look normal and don't work, or work differently, on API 26:
 - Blur needs API 31.
 - The keyboard's height reaches Compose only with `android:windowSoftInputMode="adjustResize"`. Use `enableEdgeToEdge()` and `imePadding()`, and test both text boxes.
 - The phone has real buttons for back and home, so there is no bar at the bottom. Newer phones have one: use `safeDrawing` insets everywhere.
-- There is no dark mode in the system. The app has its own setting (A5).
+- There is no dark mode in the system. The app is dark on every phone, so it doesn't ask.
 - The photo picker opens the older file picker instead. That is fine.
 - `foregroundServiceType`, notification permission and exact alarms don't exist yet. Guard them by version.
 
 ## Tests
 
+Only what matters, because every test costs development and CI time. Burak asked for that on 30 December 2026.
+
 | What | How |
 |---|---|
 | Reducer, outbox, dates, words, sign-in | JUnit in the module |
-| Every screen in the mockups | Roborazzi at 360 × 640, light and dark, Turkish, and the longest ones also in German. The pictures are committed |
+| Every screen in the mockups | Roborazzi at 360 × 640, dark, Turkish. The pictures are committed |
 | Everything on real Android 8 | One instrumented test in CI on an API 26 emulator, see [ci.md](ci.md) |
 | Speech | On the same emulator: the Turkish clip gives the sentence in the web app's `public/asr/clips/README.md` |
 | Phone | Burak, with the steps in the PR |

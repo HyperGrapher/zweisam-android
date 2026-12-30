@@ -15,6 +15,7 @@ A private chat for two people, as a native app. Burak speaks and reads Turkish o
 - **Android 8.0 has to work.** `minSdk` is 26. A call that needs a newer version crashes on Burak's phone. Lint catches most of them, but only in Android modules, so there are no plain Kotlin/JVM modules here. The Android 8 test in CI catches the rest. Never skip it.
 - **This repository is public, and so are its APKs.** No keys, passwords, keystores, real email addresses or real messages, also not in tests, screenshots or logs. Secrets come from CI.
 - Message text and tokens never go into a log or into the crash report.
+- Test only what matters: what would lose something, leak something or crash, and the screens of the mockups. Every test costs development and CI time.
 - The recording stays on the phone.
 - The backend belongs to the web repository. Don't change it from here. If something is missing, write it into the PR under "For Burak".
 - All text lives in `Copy.kt`, in Turkish and German, with the wording of the web app. No English in the app.
@@ -23,4 +24,4 @@ A private chat for two people, as a native app. Burak speaks and reads Turkish o
 
 ## Checks before a PR
 
-`./gradlew check` passes: formatting, lint, unit tests and screenshots. Then open each new screenshot and compare it with its mockup at 360 × 640, light and dark.
+`./gradlew check` passes: formatting, lint, unit tests and screenshots. Then open each new screenshot and compare it with its mockup at 360 × 640. The app is dark only, so compare with the dark side.

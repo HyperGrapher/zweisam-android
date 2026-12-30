@@ -1,0 +1,142 @@
+package com.hypergrapher.zweisam
+
+import android.Manifest
+import android.content.ClipboardManager
+import android.content.pm.PackageManager.PERMISSION_GRANTED
+import android.os.ParcelFileDescriptor.AutoCloseInputStream
+import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
+import com.hypergrapher.zweisam.asr.ASR_VERSION
+import com.hypergrapher.zweisam.asr.Lang
+import com.hypergrapher.zweisam.asr.ModelState
+import com.hypergrapher.zweisam.text.copyFor
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import java.io.File
+import java.io.RandomAccessFile
+
+/**
+ * The app on a real Android 8, as on Burak's phone. CI passes `webUrl`, where it serves the web app's `public` folder,
+ * so the real download, the real library and the real model take part.
+ */
+class AndroidEightTest {
+    @get:Rule
+    val rule = createEmptyComposeRule()
+
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val app = instrumentation.targetContext.applicationContext as App
+    private val webUrl =
+        requireNotNull(InstrumentationRegistry.getArguments().getString("webUrl")) { "webUrl is missing" }
+    private val t = copyFor(Lang.Turkish)
+    private var activity: ActivityScenario<MainActivity>? = null
+
+    @Before
+    fun clean() = app.container.crashReport.delete()
+
+    @After
+    fun close() {
+        activity?.close()
+    }
+
+    @Test
+    fun replacesADamagedModelWritesDownTheTurkishClipAndListens() {
+        damageTheModel()
+        open(webUrl)
+        runSpeedTest()
+        rule.onNodeWithText(t.copyResults).performClick()
+        rule.waitFor(t.copied)
+        assertTrue(copied(), SENTENCE in copied())
+
+        // The emulator has no voice. What counts is that recording works and comes to an end.
+        allowMicrophone()
+        rule.onNodeWithText(t.speakTen).performClick()
+        rule.waitUntil(60_000) {
+            rule.has(t.nothingHeard) || rule.has(t.ownVoice("0:10"))
+        }
+        assertEquals(
+            "the recording is deleted",
+            false,
+            app.container.recorder.file
+                .exists(),
+        )
+    }
+
+    @Test
+    fun offersAnotherTryWithoutAConnection() {
+        File(app.noBackupFilesDir, "asr/$ASR_VERSION").deleteRecursively()
+        open("http://10.0.2.2:9")
+        rule.onNodeWithText(t.speedStart).performClick()
+        rule.waitFor(t.modelFailed)
+        rule.onNodeWithText(t.tryAgain).performClick()
+        rule.waitFor(t.modelFailed)
+    }
+
+    @Test
+    fun showsACrashOnce() {
+        app.container.crashReport.write(NoSuchFieldError("No static field EPOCH"))
+        open(webUrl)
+        rule.waitFor(t.crashed)
+        rule.onNodeWithText(t.copyDetails).performClick()
+        rule.waitFor(t.copied)
+        val expected = "Android 8.0.0\njava.lang.NoSuchFieldError: No static field EPOCH\n  at com.hypergrapher."
+        assertTrue(copied(), expected in copied())
+        rule.onNodeWithText(t.close).performClick()
+        rule.waitFor(t.speedStart)
+        assertEquals(null, app.container.crashReport.read())
+    }
+
+    /** Files of the right size with nothing useful in them. The engine has to refuse them without a crash. */
+    private fun damageTheModel() {
+        val folder = File(app.noBackupFilesDir, "asr/$ASR_VERSION").apply { mkdirs() }
+        val sizes = mapOf("tr-az.tzf" to 37_020_527L, "silero_vad.onnx" to 2_204_103L, "tinypar.tpar" to 809_036L)
+        for ((name, size) in sizes) RandomAccessFile(File(folder, name), "rw").use { it.setLength(size) }
+        assertTrue(AppContainer(app, webUrl).models.state.value is ModelState.Ready)
+    }
+
+    private fun open(url: String) {
+        app.container = AppContainer(app, url)
+        activity = ActivityScenario.launch(MainActivity::class.java)
+    }
+
+    private fun runSpeedTest() {
+        rule.onNodeWithText(t.speedStart).performClick()
+        rule.waitUntil(300_000) { rule.has(t.copyResults) || rule.has(t.tryAgain) }
+        rule.onNodeWithText(t.copyResults).assertExists()
+    }
+
+    /** `UiAutomation.grantRuntimePermission` needs Android 9. Reading to the end waits until the command is done. */
+    private fun allowMicrophone() {
+        val command = "pm grant ${app.packageName} ${Manifest.permission.RECORD_AUDIO}"
+        AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use { it.readBytes() }
+        assertEquals(PERMISSION_GRANTED, app.checkSelfPermission(Manifest.permission.RECORD_AUDIO))
+    }
+
+    private fun copied(): String {
+        var text = ""
+        instrumentation.runOnMainSync {
+            val clip = app.getSystemService(ClipboardManager::class.java).primaryClip
+            text = clip?.getItemAt(0)?.text.toString()
+        }
+        return text
+    }
+
+    private companion object {
+        /** From the web app's `public/asr/clips/README.md`. */
+        const val SENTENCE = "Bazı festivaller küçük çocuklu aileler için özel kamp alanlarına sahiptir."
+    }
+}
+
+private fun SemanticsNodeInteractionsProvider.has(text: String) =
+    onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
+
+private fun ComposeTestRule.waitFor(text: String) = waitUntil(30_000) { has(text) }
