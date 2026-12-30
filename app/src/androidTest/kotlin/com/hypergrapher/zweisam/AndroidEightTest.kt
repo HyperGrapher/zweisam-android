@@ -11,6 +11,7 @@ import android.os.ParcelFileDescriptor.AutoCloseInputStream
 import android.util.Log
 import android.view.ViewGroup
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
@@ -173,8 +174,13 @@ class AndroidEightTest {
         rule.onNodeWithText(t.add).performClick()
         rule.onNodeWithContentDescription(t.turkish).performTextInput("aşkım")
         rule.onNodeWithContentDescription(t.german).performTextInput("mein Schatz")
-        rule.onNodeWithText(t.save).performClick()
-        rule.waitFor("mein Schatz")
+        // With the keyboard up, the button has to be within reach.
+        rule
+            .onNodeWithText(t.save)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        rule.waitUntil(30_000) { chat.words.value.isNotEmpty() }
         assertEquals(
             "aşkım",
             chat.words.value
