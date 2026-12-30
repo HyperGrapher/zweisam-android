@@ -7,7 +7,7 @@ Update this in every milestone PR: the date, the PR, anything done differently f
 | A0 Foundation and speed check | done, `v0.1.1` | [2](https://github.com/HyperGrapher/zweisam-android/pull/2) | 30 December 2026. 1.4 s instead of 5 s, so Burak decided to go on |
 | Web changes | live | | 30 December 2026 |
 | A1 Look and sign-in | done | [3](https://github.com/HyperGrapher/zweisam-android/pull/3) | 30 December 2026 |
-| A2 Conversation | built, waiting for the phone test | | 30 December 2026 |
+| A2 Conversation | built, waiting for the phone test | [4](https://github.com/HyperGrapher/zweisam-android/pull/4) | 30 December 2026 |
 | A3 Write, translate, send | not started | | |
 | A4 Voice | not started | | |
 | A5 Names, settings, photo | not started | | |
@@ -65,7 +65,7 @@ Measured on 30 December 2026 with Android 8.0.0. The best setup is 4 threads on 
 - "Bugün" and "Dün" are in `Copy.kt`, and so is the new "En sona git". The web app gets the first two from the browser.
 - `messages:unread` isn't used. The web app shows the number in the tab's title, and a phone's icon gets it from the notifications in A6.
 - The messages are in Room without a write-ahead log, so that signing out leaves nothing in a second file. The pictures' addresses are kept there too.
-- The speed with 500 messages is measured in the Android 8 test, in a debug build on the emulator. It was not measured in a release build.
+- The speed with 500 messages is measured in the Android 8 test, in a debug build on the emulator. It was not measured in a release build. With 500 messages, 90 % of frames took under 2 ms of the app's own time, 99 % under 6 ms, the longest 37 ms. Drawing on the graphics chip isn't in that.
 
 ## Open for Burak
 
