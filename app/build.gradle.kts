@@ -119,6 +119,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)
+    implementation(libs.unifiedpush)
+    implementation(libs.unifiedpush.fcm)
     implementation(libs.convex) {
         artifact { type = "aar" }
         isTransitive = true

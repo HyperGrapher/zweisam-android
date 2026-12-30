@@ -1,7 +1,9 @@
 package com.hypergrapher.zweisam
 
 import android.Manifest
+import android.app.NotificationManager
 import android.content.ClipboardManager
+import android.content.Intent
 import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -34,6 +36,7 @@ import com.hypergrapher.zweisam.asr.Lang
 import com.hypergrapher.zweisam.asr.MAX_RECORDING_SECONDS
 import com.hypergrapher.zweisam.asr.ModelState
 import com.hypergrapher.zweisam.asr.SAMPLE_RATE
+import com.hypergrapher.zweisam.notify.Notifications
 import com.hypergrapher.zweisam.settings.Crop
 import com.hypergrapher.zweisam.settings.readPicture
 import com.hypergrapher.zweisam.settings.toJpeg
@@ -47,6 +50,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.unifiedpush.android.connector.keys.DefaultKeyManager
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
@@ -136,6 +140,27 @@ class AndroidEightTest {
         }
         Log.i("zweisam-frames", "5 minutes written down, at most $most MB")
         assertTrue("$most MB", most < MOST_MB)
+    }
+
+    /** What the push library and the status bar need from Android 8. */
+    @Test
+    fun hasItsPushServiceMakesKeysTheServerTakesAndShowsTheNotification() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val push = Intent("org.unifiedpush.android.connector.PUSH_EVENT").setPackage(context.packageName)
+        assertEquals(1, context.packageManager.queryIntentServices(push, 0).size)
+
+        val keys = DefaultKeyManager(context).apply { generate("test") }
+        val set = keys.getPublicKeySet("test")!!
+        // The patterns of `convex/push.ts`.
+        assertTrue(Regex("^[\\w-]{87}=?$").matches(set.pubKey))
+        assertTrue(Regex("^[\\w-]{22}(==)?$").matches(set.auth))
+        keys.delete("test")
+
+        val notifications = Notifications(context)
+        notifications.show(Lang.Turkish, "Yeni mesaj", 2)
+        val manager = context.getSystemService(NotificationManager::class.java)
+        rule.waitUntil(10_000) { manager.activeNotifications.size == 1 }
+        notifications.cancel()
     }
 
     /** A photo of 12 megapixels, held in each of the four ways, and then a word for the list. */

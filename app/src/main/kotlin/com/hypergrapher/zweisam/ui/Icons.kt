@@ -53,6 +53,7 @@ object Icons {
     val Settings = icon("M4 8h9M17 8h3M4 16h3M11 16h9M15 6v4M9 14v4")
     val Camera = icon("M4 8h3l2-2.5h6L17 8h3v11H4z", "M12 10a3.2 3.2 0 0 1 0 6.4 3.2 3.2 0 0 1 0-6.4z")
     val SignOut = icon("M10 4H5v16h5M15 8l4 4-4 4M19 12H9")
+    val Bell = icon("M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20h4")
     val Back = icon("m15 5-7 7 7 7")
     val Down = icon("m5 9 7 7 7-7")
     val Next = icon("m9 5 7 7-7 7")

@@ -11,7 +11,9 @@ import com.hypergrapher.zweisam.backend.Phrase
 import com.hypergrapher.zweisam.backend.Score
 import com.hypergrapher.zweisam.backend.Summary
 import com.hypergrapher.zweisam.dock.Engine
+import com.hypergrapher.zweisam.notify.NotifyQuestion
 import com.hypergrapher.zweisam.settings.NamesPage
+import com.hypergrapher.zweisam.settings.Notify
 import com.hypergrapher.zweisam.settings.PhotoPage
 import com.hypergrapher.zweisam.settings.SettingsEvents
 import com.hypergrapher.zweisam.settings.SettingsPage
@@ -52,7 +54,7 @@ class SettingsScreenshotTest {
 
     @Test fun settings() =
         shoot("settings") {
-            SettingsPage(state, Person.Burak, SpeedRow.Idle(1.4), "0.1.12", SettingsEvents())
+            SettingsPage(state, Person.Burak, SpeedRow.Idle(1.4), "0.1.12", SettingsEvents(), Notify(on = true))
         }
 
     /** The whole page is longer than the screen. */
@@ -60,7 +62,21 @@ class SettingsScreenshotTest {
     @Test
     fun settingsWhole() =
         shoot("settings-whole") {
-            SettingsPage(state, Person.Burak, SpeedRow.Idle(1.4), "0.1.12", SettingsEvents())
+            SettingsPage(state, Person.Burak, SpeedRow.Idle(1.4), "0.1.12", SettingsEvents(), Notify(on = true))
+        }
+
+    @Config(qualifiers = "w360dp-h900dp-xhdpi")
+    @Test
+    fun settingsNotifyOff() =
+        shoot("settings-notify-off") {
+            SettingsPage(state, Person.Burak, SpeedRow.Idle(1.4), "0.1.12", SettingsEvents(), Notify(false, true))
+        }
+
+    @Test fun notifyAsk() =
+        shoot("notify-ask") {
+            Surface(color = Zweisam.colors.card, contentColor = Zweisam.colors.foreground) {
+                SheetContent("Yeni mesaj gelince haber verelim mi?") { NotifyQuestion {} }
+            }
         }
 
     @Test fun names() = shoot("names") { NamesPage(words, {}, {}) }

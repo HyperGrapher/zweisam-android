@@ -14,6 +14,11 @@ import com.hypergrapher.zweisam.backend.ZweisamAuth
 import com.hypergrapher.zweisam.backend.inFront
 import com.hypergrapher.zweisam.backend.online
 import com.hypergrapher.zweisam.crash.CrashReport
+import com.hypergrapher.zweisam.notify.Notifications
+import com.hypergrapher.zweisam.notify.Push
+import com.hypergrapher.zweisam.notify.PushStore
+import com.hypergrapher.zweisam.notify.Registrar
+import com.hypergrapher.zweisam.notify.UnifiedPushRegistrar
 import com.hypergrapher.zweisam.speech.SpeechSettings
 import com.hypergrapher.zweisam.store.Drafts
 import com.hypergrapher.zweisam.store.KeystoreSeal
@@ -25,6 +30,7 @@ import dev.convex.android.ConvexClientWithAuth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,8 +47,9 @@ class AppContainer(
     /** Tests put a conversation of their own here, and then there is no Convex. */
     private val fakeChat: ChatBackend? = null,
     database: MessageDatabase = MessageDatabase.open(context),
+    registrar: Registrar = UnifiedPushRegistrar(context),
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val http = OkHttpClient.Builder().readTimeout(30, TimeUnit.SECONDS).build()
 
     val addressMissing = webUrl.isEmpty() || convexUrl.isEmpty()
@@ -87,9 +94,22 @@ class AppContainer(
 
     val online = online(context)
 
+    val notifications = Notifications(context)
+    val pushStore = PushStore.open(context)
+    val push =
+        Push(pushStore, registrar, sessions.signedIn, chat, notifications::allowed, notifications::cancel)
+
+    /** Then a new message needs no notification. */
+    @Volatile
+    var chatOnScreen = false
+
+    /** A tap on the notification. */
+    val openChat = Channel<Unit>(Channel.CONFLATED)
+
     init {
         // Also what was left waiting when the app was closed.
         scope.launch { outbox.deliver(chat) }
+        scope.launch { push.run() }
     }
 
     /** The connection takes a moment, because of its native library. So not on the main thread. */
@@ -104,6 +124,9 @@ class AppContainer(
     }
 
     fun signOut() {
-        scope.launch { sessions.signOut() }
+        scope.launch {
+            push.leave()
+            sessions.signOut()
+        }
     }
 }
