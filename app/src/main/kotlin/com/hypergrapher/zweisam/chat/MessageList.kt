@@ -72,8 +72,9 @@ import com.hypergrapher.zweisam.ui.Toast
 import com.hypergrapher.zweisam.ui.Zweisam
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
 
 /** Older messages load before the top is reached: with this many left above. */
@@ -204,21 +205,24 @@ fun MessageList(
         unread.forEach { if (place.lit.add(it.clientId)) highlighted += it.clientId }
     }
 
-    // A while after somebody could see them they fade, one after the other, the oldest first.
+    // Each one fades a while after somebody could see it, and never two at once: the oldest first.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(placed) {
         if (!placed) return@LaunchedEffect
         // Away from the app, the time starts again.
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            fun seen() = onScreen().filter { it in highlighted }
-            while (true) {
-                snapshotFlow { seen().isNotEmpty() }.first { it }
+            val timed = mutableSetOf<Any>()
+            val turn = Mutex()
+            snapshotFlow { onScreen().filter { it in highlighted } }.collect { seen ->
                 // Newest first on screen, so from the end.
-                val batch = seen().asReversed()
-                delay(HIGHLIGHT_MS)
-                for (key in batch) {
-                    highlighted.remove(key)
-                    delay(STAGGER_MS)
+                seen.asReversed().filter(timed::add).forEach { key ->
+                    launch {
+                        delay(HIGHLIGHT_MS)
+                        turn.withLock {
+                            highlighted.remove(key)
+                            delay(STAGGER_MS)
+                        }
+                    }
                 }
             }
         }
