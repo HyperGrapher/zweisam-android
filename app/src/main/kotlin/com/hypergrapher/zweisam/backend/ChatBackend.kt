@@ -57,6 +57,13 @@ data class Settings(
     val engine: String,
 )
 
+/** A name or a word both use, `phrases:list`. */
+@Serializable
+data class Phrase(
+    val tr: String,
+    val de: String,
+)
+
 /** What the conversation and the dock ask of the backend. The queries only answer once Convex knows who is asking. */
 interface ChatBackend {
     /** The connection to Convex stands. */
@@ -66,6 +73,9 @@ interface ChatBackend {
     fun newest(count: Int): Flow<MessagesPage>
 
     fun avatars(): Flow<Avatars>
+
+    /** For the recognition, so it spells them right. */
+    fun phrases(): Flow<List<Phrase>>
 
     /** Convex knows who is asking. Before that every call fails. */
     val ready: Flow<Boolean>

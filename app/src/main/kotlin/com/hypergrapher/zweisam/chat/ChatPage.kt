@@ -1,6 +1,16 @@
 package com.hypergrapher.zweisam.chat
 
+import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -29,6 +39,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,12 +50,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -57,6 +71,10 @@ import com.hypergrapher.zweisam.dock.DockState
 import com.hypergrapher.zweisam.dock.DockViewModel
 import com.hypergrapher.zweisam.dock.Editor
 import com.hypergrapher.zweisam.dock.Mode
+import com.hypergrapher.zweisam.dock.Selection
+import com.hypergrapher.zweisam.speech.SpeechEvents
+import com.hypergrapher.zweisam.speech.SpeechState
+import com.hypergrapher.zweisam.speech.VoiceViewModel
 import com.hypergrapher.zweisam.store.Draft
 import com.hypergrapher.zweisam.ui.Avatar
 import com.hypergrapher.zweisam.ui.Header
@@ -70,7 +88,6 @@ import com.hypergrapher.zweisam.ui.Sheet
 import com.hypergrapher.zweisam.ui.WarnNote
 import com.hypergrapher.zweisam.ui.Zweisam
 import com.hypergrapher.zweisam.ui.glow
-import com.hypergrapher.zweisam.ui.held
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 
@@ -78,9 +95,9 @@ import java.time.LocalDate
 fun ChatPage(
     viewModel: ChatViewModel,
     writing: DockViewModel,
+    voice: VoiceViewModel,
     me: Person,
     onSignOut: () -> Unit,
-    onLogoHeld: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val click = rememberClick()
@@ -91,7 +108,35 @@ fun ChatPage(
             viewModel.arrived.collect { author -> if (author != me.id) click() }
         }
     }
+    val speech by voice.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    // Where the text goes that is said after the system has asked.
+    var target by remember { mutableStateOf<Selection?>(null) }
+    val ask =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+            val activity = context.findActivity()
+            if (allowed) {
+                voice.talk(target)
+            } else if (activity?.shouldShowRequestPermissionRationale(MICROPHONE) == false) {
+                // Refused for good: the system won't ask again.
+                voice.microphoneBlocked()
+            }
+        }
+    val talk = { at: Selection? ->
+        target = at
+        if (context.checkSelfPermission(MICROPHONE) == PackageManager.PERMISSION_GRANTED) {
+            voice.talk(at)
+        } else {
+            ask.launch(MICROPHONE)
+        }
+    }
+    // Leaving the app ends the recording and keeps what was said.
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { voice.shown(true) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { voice.shown(false) }
+    KeepScreenOn(speech.busy)
     BackHandler(enabled = writing.state.mode != Mode.Idle) { writing.back() }
+    // Later, so it goes first. What is being said is never thrown away by a button of the phone.
+    BackHandler(enabled = speech != SpeechState.Off) { voice.close() }
     var discarded by remember { mutableStateOf<Draft?>(null) }
     LaunchedEffect(discarded) {
         if (discarded != null) {
@@ -114,6 +159,23 @@ fun ChatPage(
                 checkBack = writing::checkBack,
                 write = writing::write,
                 send = writing::send,
+                talk = talk,
+            )
+        }
+    val speechEvents =
+        remember(voice, writing) {
+            SpeechEvents(
+                finish = voice::finishTalking,
+                cancel = voice::cancel,
+                talk = { talk(target) },
+                download = voice::download,
+                keepWriting = {
+                    voice.close()
+                    writing.open()
+                },
+                openSettings = { context.openAppSettings() },
+                writeRecovered = voice::writeRecovered,
+                dropRecovered = voice::dropRecovered,
             )
         }
     ChatScreen(
@@ -123,7 +185,6 @@ fun ChatPage(
         viewModel.opened,
         // Signing out would lose what waits, so that is asked first.
         onSignOut = { if (state?.unsent == true) asking = true else onSignOut() },
-        onLogoHeld,
         viewModel::loadOlder,
         viewModel::read,
         viewModel::rate,
@@ -141,6 +202,8 @@ fun ChatPage(
                             discarded = null
                         }
                     },
+                speech = speech,
+                speechEvents = speechEvents,
             ),
     )
     if (asking) {
@@ -172,7 +235,30 @@ class DockUi(
     val events: DockEvents = DockEvents(),
     /** Brings a deleted text back. Null once it is gone for good. */
     val undo: (() -> Unit)? = null,
+    val speech: SpeechState = SpeechState.Off,
+    val speechEvents: SpeechEvents = SpeechEvents(),
 )
+
+private const val MICROPHONE = Manifest.permission.RECORD_AUDIO
+
+private tailrec fun Context.findActivity(): Activity? =
+    when (this) {
+        is Activity -> this
+        is ContextWrapper -> baseContext.findActivity()
+        else -> null
+    }
+
+private fun Context.openAppSettings() =
+    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+
+@Composable
+private fun KeepScreenOn(on: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(view, on) {
+        view.keepScreenOn = on
+        onDispose { view.keepScreenOn = false }
+    }
+}
 
 private const val UNDO_MS = 6000L
 
@@ -187,7 +273,6 @@ fun ChatScreen(
     today: LocalDate,
     opened: MutableSet<String>,
     onSignOut: () -> Unit = {},
-    onLogoHeld: () -> Unit = {},
     onLoadOlder: () -> Unit = {},
     onRead: (ids: List<String>) -> Unit = {},
     onRate: (id: String, rating: String) -> Unit = { _, _ -> },
@@ -195,16 +280,17 @@ fun ChatScreen(
     dock: DockUi? = null,
 ) = Box(Modifier.fillMaxSize()) {
     val t = LocalCopy.current
-    val editing = dock != null && dock.state.mode == Mode.Typing && dock.state.full
+    val editing =
+        dock != null && dock.speech == SpeechState.Off && dock.state.mode == Mode.Typing && dock.state.full
     // Under the editor nothing is seen, so nothing counts as read, and TalkBack doesn't find it.
     val under = if (editing) Modifier.clearAndSetSemantics {} else Modifier
     Column(Modifier.fillMaxSize().glow(0.45f).then(under)) {
         Header(
             t.partner,
-            // The one you are talking to. Held, it opens the speed page, only until A4.
+            // The one you are talking to.
             start = {
                 val partner = Person.entries.first { it != me }
-                Box(Modifier.padding(start = 10.dp).held(onLogoHeld)) {
+                Box(Modifier.padding(start = 10.dp)) {
                     Avatar(partner, 40.dp, state?.pictures?.get(partner))
                 }
             },
@@ -257,6 +343,8 @@ fun ChatScreen(
                         me,
                         dock.events,
                         Modifier.heightIn(max = height * DOCK_SHARE),
+                        dock.speech,
+                        dock.speechEvents,
                     )
                 }
             }

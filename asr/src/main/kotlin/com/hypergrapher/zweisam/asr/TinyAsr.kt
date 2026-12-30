@@ -1,7 +1,7 @@
 package com.hypergrapher.zweisam.asr
 
 /** What [SpeechEngine] needs. `TinyAsr` is the real one, the tests have their own. */
-internal interface Recognizer {
+interface Recognizer {
     fun load(
         model: String,
         voice: String,

@@ -4,6 +4,7 @@ import com.hypergrapher.zweisam.backend.Avatars
 import com.hypergrapher.zweisam.backend.ChatBackend
 import com.hypergrapher.zweisam.backend.Message
 import com.hypergrapher.zweisam.backend.MessagesPage
+import com.hypergrapher.zweisam.backend.Phrase
 import com.hypergrapher.zweisam.backend.Progress
 import com.hypergrapher.zweisam.backend.Translation
 import kotlinx.coroutines.awaitCancellation
@@ -33,6 +34,8 @@ class FakeChat(
 
     /** What was sent from here, newest first. */
     val sent = MutableStateFlow(emptyList<Message>())
+
+    override fun phrases(): Flow<List<Phrase>> = flowOf(emptyList())
 
     override fun newest(count: Int): Flow<MessagesPage> =
         flow {

@@ -2,6 +2,7 @@ package com.hypergrapher.zweisam.asr
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,7 +32,8 @@ data class Setup(
  * Owns TinyASR and the one thread that may touch it. Everything here can be called from any thread: the calls line up
  * and run one after the other.
  */
-class SpeechEngine internal constructor(
+class SpeechEngine(
+    /** Called on the engine's thread, when it is first needed. */
     open: () -> Recognizer,
 ) {
     constructor() : this(::TinyAsr)
@@ -43,17 +45,34 @@ class SpeechEngine internal constructor(
     private val native by lazy(LazyThreadSafetyMode.NONE, open)
     private var models = 0L
     private var current: Transcription? = null
+    private var loaded: ModelFiles? = null
 
     /** Throws [IllegalStateException] if a file is missing or damaged. Replaces what was loaded before. */
     suspend fun load(
         files: ModelFiles,
         setup: Setup = Setup(threads = 1, fastCores = false),
     ) {
+        withContext(thread) { loadNow(files, setup) }
+    }
+
+    /** Loads unless these files are loaded already. */
+    suspend fun ensure(
+        files: ModelFiles,
+        setup: Setup,
+    ) {
         withContext(thread) {
-            unloadNow()
-            models = native.load(files.model.path, files.voice.path, files.paragraphs.path, 1)
-            setUpNow(setup)
+            if (models == 0L || loaded != files) loadNow(files, setup)
         }
+    }
+
+    private fun loadNow(
+        files: ModelFiles,
+        setup: Setup,
+    ) {
+        unloadNow()
+        models = native.load(files.model.path, files.voice.path, files.paragraphs.path, 1)
+        loaded = files
+        setUpNow(setup)
     }
 
     /** False if the phone doesn't say which cores are the fast ones. Then nothing has changed. */
@@ -81,6 +100,7 @@ class SpeechEngine internal constructor(
         current?.close()
         if (models != 0L) native.unload(models)
         models = 0L
+        loaded = null
     }
 
     /** One recording. Give it about one second of sound at a time, while the person speaks. */
@@ -103,7 +123,10 @@ class SpeechEngine internal constructor(
             current = this
         }
 
-        /** 16 kHz, mono, -1 to 1. Don't change the array afterwards. */
+        /**
+         * 16 kHz, mono, -1 to 1. Don't change the array afterwards. Whoever has the sound faster than the phone can
+         * write it down waits for the [Job], or it all piles up in memory.
+         */
         fun push(pcm: FloatArray) =
             post {
                 if (handle != 0L) {
@@ -140,7 +163,7 @@ class SpeechEngine internal constructor(
         }
 
         /** What goes wrong here is told by [finish]. */
-        private fun post(work: () -> Unit) {
+        private fun post(work: () -> Unit): Job =
             scope.launch {
                 if (failure != null) return@launch
                 try {
@@ -150,6 +173,5 @@ class SpeechEngine internal constructor(
                     close()
                 }
             }
-        }
     }
 }

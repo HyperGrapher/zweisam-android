@@ -14,6 +14,7 @@ import com.hypergrapher.zweisam.backend.ZweisamAuth
 import com.hypergrapher.zweisam.backend.inFront
 import com.hypergrapher.zweisam.backend.online
 import com.hypergrapher.zweisam.crash.CrashReport
+import com.hypergrapher.zweisam.speech.SpeechSettings
 import com.hypergrapher.zweisam.store.Drafts
 import com.hypergrapher.zweisam.store.KeystoreSeal
 import com.hypergrapher.zweisam.store.MessageDatabase
@@ -49,8 +50,18 @@ class AppContainer(
     val engine = SpeechEngine()
     val recorder = Recorder(PhoneMicrophone(context), context.cacheDir.resolve("recording.pcm"))
 
-    // Lazy: without an address there is nothing to load.
-    val models by lazy { ModelStore(context.noBackupFilesDir, webUrl, Lang.Turkish, http, scope) }
+    private val stores = mutableMapOf<Lang, ModelStore>()
+
+    /** The speech files of one language. Null without an address. */
+    @Synchronized
+    fun models(lang: Lang): ModelStore? =
+        if (webUrl.isEmpty()) {
+            null
+        } else {
+            stores.getOrPut(lang) { ModelStore(context.noBackupFilesDir, webUrl, lang, http, scope) }
+        }
+
+    val speechSettings = SpeechSettings.open(context)
 
     val messages = MessageStore(database)
     val outbox = Outbox(database)

@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.text.TextRange
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hypergrapher.zweisam.backend.ChatBackend
@@ -129,6 +130,29 @@ class DockViewModel(
     fun restore(old: Draft) {
         dispatch(DockAction.Restore(old.text, old.voice))
         focus++
+    }
+
+    /**
+     * Spoken text. At [at] it joins the text, without it replaces it. A long one that replaces is read from its
+     * beginning.
+     */
+    fun heard(
+        text: String,
+        at: Selection? = null,
+    ) {
+        sync()
+        val within =
+            at?.let {
+                Selection(it.start.coerceIn(0, state.text.length), it.end.coerceIn(0, state.text.length))
+            }
+        val cursor =
+            if (within != null) {
+                insert(state.text, text, within).cursor
+            } else {
+                if (isLong(text)) 0 else text.length
+            }
+        dispatch(DockAction.Heard(text, within))
+        field.edit { selection = TextRange(cursor) }
     }
 
     /** The phone's back button: one step, and never throws a text away. */
