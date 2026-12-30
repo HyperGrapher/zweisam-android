@@ -1,12 +1,21 @@
 package com.hypergrapher.zweisam
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.hypergrapher.zweisam.asr.Attempt
 import com.hypergrapher.zweisam.asr.SpeedTest
+import com.hypergrapher.zweisam.chat.ChatPage
 import com.hypergrapher.zweisam.crash.CrashScreen
+import com.hypergrapher.zweisam.signin.SignInProblem
+import com.hypergrapher.zweisam.signin.SignInScreen
+import com.hypergrapher.zweisam.signin.SignInState
 import com.hypergrapher.zweisam.speech.SpeedScreen
 import com.hypergrapher.zweisam.speech.SpeedState
 import com.hypergrapher.zweisam.speech.SpeedState.Step
@@ -48,6 +57,38 @@ class ScreenshotTest {
     @Test fun speedBlocked() = shoot("speed-blocked") { SpeedScreen(done.copy(voice = Voice.Blocked)) }
 
     @Test fun crash() = shoot("crash") { CrashScreen(crash) {} }
+
+    @Test fun signIn() = shoot("sign-in") { SignIn(SignInState()) }
+
+    @Test fun signInBusy() = shoot("sign-in-busy") { SignIn(SignInState(busy = true)) }
+
+    @Test fun signInWrong() = shoot("sign-in-wrong") { SignIn(SignInState(problem = SignInProblem.Wrong)) }
+
+    @Test fun signInLocked() = shoot("sign-in-locked") { SignIn(SignInState(problem = SignInProblem.Locked)) }
+
+    /** The room that the S7 Edge leaves above its keyboard. */
+    @Test fun signInKeyboard() =
+        shoot("sign-in-keyboard") {
+            Box(
+                Modifier.height(386.dp),
+            ) { SignIn(SignInState(problem = SignInProblem.Wrong, wrongTries = 1), compact = true) }
+        }
+
+    @Test fun chatEmpty() = shoot("chat-empty") { ChatPage(live = true, onSignOut = {}, onLogoHeld = {}) }
+
+    @Test fun parts() = shoot("parts") { Parts() }
+
+    @Composable
+    private fun SignIn(
+        state: SignInState,
+        compact: Boolean = false,
+    ) = SignInScreen(
+        state,
+        rememberTextFieldState("burak@example.com"),
+        rememberTextFieldState("sample-only"),
+        onSignIn = {},
+        compact = compact,
+    )
 
     private fun shoot(
         name: String,

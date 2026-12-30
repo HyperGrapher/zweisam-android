@@ -4,9 +4,9 @@ Update this in every milestone PR: the date, the PR, anything done differently f
 
 | Milestone | State | PR | Notes |
 |---|---|---|---|
-| A0 Foundation and speed check | built and tested on the phone | [2](https://github.com/HyperGrapher/zweisam-android/pull/2) | 30 December 2026. 1.4 s instead of 5 s. Burak decides whether A1 starts |
+| A0 Foundation and speed check | done, `v0.1.1` | [2](https://github.com/HyperGrapher/zweisam-android/pull/2) | 30 December 2026. 1.4 s instead of 5 s, so Burak decided to go on |
 | Web changes | not started | | |
-| A1 Look and sign-in | not started | | |
+| A1 Look and sign-in | built, waiting for the web changes and the phone test | [3](https://github.com/HyperGrapher/zweisam-android/pull/3) | 30 December 2026 |
 | A2 Conversation | not started | | |
 | A3 Write, translate, send | not started | | |
 | A4 Voice | not started | | |
@@ -38,8 +38,22 @@ Measured on 30 December 2026 with Android 8.0.0. The best setup is 4 threads on 
 - The recorder writes `recording.pcm` already. Nothing reads it yet, that is `a4/recovered`.
 - Class and function names stay readable in the APK (`-dontobfuscate`). Line numbers in a crash report need the `map-<tag>.txt.gz` of the same release: `retrace <map> <report>`, from the Android command-line tools.
 - `android-8` serves the model from the runner, so the test covers the real download. It also installs a second build over the first one and opens the shrunk release build. Convex joins in A1.
-- `WEB_URL` is stored as a repository secret, not a variable. The workflow reads both.
+- `WEB_URL` is stored as a repository secret, not a variable. The workflow reads both, also for `CONVEX_URL`.
+
+**A1**
+
+- `SessionStore` is a class, not the small interface in `sign-in.md`. A renewal or a 401 that arrives late only counts for the session it was asked for. Otherwise signing out during a renewal could bring the session back. The person and the sealed session are two lines of one file, so one never exists without the other.
+- A 401 signs out only with the web app's own `{ "reason": "signed_out" }`. A hotel's Wi-Fi can answer 401 too.
+- While the app connects, the logo in the empty conversation takes turns, and stands still once Convex has answered `settings:get`. No mockup shows this. A2 replaces it with the messages.
+- The empty conversation has no dock yet, that is A3. The button in the header signs out at once, as in the web app at that time.
+- The speed page opens with a long press on the logo, also on the sign-in page, and has a back button instead of the logo in `a0/speed`.
+- With the keyboard open, the brand is hidden and the title is smaller, as in `a1/sign-in-keyboard`.
+- `Copy.kt` has all of the web app's texts now, except those about installing. "Bu sürümde sunucu adresleri eksik, bu yüzden giriş yapılamaz." is worded by us.
+- The glow stands still, and nothing flies in, for the old phone's sake. The logo while signing in, the shake after a wrong password and the short fade between pages are there.
+- The release build leaves out all of `android.util.Log`: the Convex library logs an answer it can't read, and later that could be a message.
+- The Convex library makes the APK 8.7 MB instead of 2.2.
 
 ## Open for Burak
 
-- The decision about A1. The mark was at most half the web app's time, and it is reached.
+- Merge the web app's pull request from [web-changes.md](../prompts/web-changes.md). Until then nobody can sign in here.
+- The phone test of A1.

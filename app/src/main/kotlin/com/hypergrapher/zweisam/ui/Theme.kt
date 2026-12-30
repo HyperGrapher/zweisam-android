@@ -18,14 +18,13 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.sp
+import com.hypergrapher.zweisam.Person
 import com.hypergrapher.zweisam.R
 import com.hypergrapher.zweisam.asr.Lang
 import com.hypergrapher.zweisam.text.Copy
 import com.hypergrapher.zweisam.text.copyFor
 
 /** Colour says who speaks: Burak is turquoise, Susi is tulip red. */
-enum class Person { Burak, Susi }
-
 @Immutable
 data class ZweisamColors(
     val background: Color,
@@ -97,7 +96,12 @@ data class ZweisamType(
             // As in a browser: the first and the last line are as high as the others.
             lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
         ),
+    val signInTitle: TextStyle = body.copy(fontSize = 28.sp, lineHeight = 30.8.sp, fontWeight = FontWeight.Bold),
+    val brand: TextStyle = body.copy(fontSize = 21.sp, lineHeight = 30.45.sp, fontWeight = FontWeight.Bold),
+    val title: TextStyle = body.copy(fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold),
     val pageTitle: TextStyle = body.copy(fontSize = 18.sp, lineHeight = 21.6.sp, fontWeight = FontWeight.Bold),
+    val small: TextStyle = body.copy(fontSize = 15.sp, lineHeight = 21.75.sp),
+    val field: TextStyle = body.copy(fontSize = 16.5.sp, lineHeight = 23.1.sp),
     val label: TextStyle = body.copy(fontSize = 14.sp, lineHeight = 20.3.sp, fontWeight = ButtonWeight),
     val button: TextStyle = body.copy(lineHeight = 19.2.sp, fontWeight = ButtonWeight),
 )

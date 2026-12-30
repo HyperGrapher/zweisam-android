@@ -5,11 +5,18 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,12 +25,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -37,7 +49,52 @@ fun PrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
-) = ZweisamButton(text, onClick, primary = true, modifier, icon)
+    enabled: Boolean = true,
+    busy: Boolean = false,
+) = ZweisamButton(text, onClick, primary = true, modifier, icon, enabled, busy)
+
+/** Only text in the person's colour. */
+@Composable
+fun GhostButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+) = TextButton(
+    onClick,
+    modifier.heightIn(min = 48.dp),
+    shape = RoundedCornerShape(14.dp),
+    colors = ButtonDefaults.textButtonColors(contentColor = Zweisam.colors.primary),
+    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+) {
+    if (icon != null) {
+        DecorativeIcon(icon)
+        Spacer(Modifier.width(8.dp))
+    }
+    Text(text, style = Zweisam.type.small.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
+}
+
+/** [name] is for a screen reader. */
+@Composable
+fun IconButton(
+    icon: ImageVector,
+    name: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    color: Color = Zweisam.colors.foreground,
+    enabled: Boolean = true,
+) = IconButton(
+    onClick,
+    modifier.size(48.dp),
+    enabled,
+    colors =
+        IconButtonDefaults.iconButtonColors(
+            contentColor = color,
+            disabledContentColor = color.copy(alpha = 0.65f),
+        ),
+) {
+    Icon(icon, name, Modifier.size(22.dp))
+}
 
 @Composable
 fun OutlineButton(
@@ -54,23 +111,36 @@ private fun ZweisamButton(
     primary: Boolean,
     modifier: Modifier,
     icon: ImageVector?,
+    enabled: Boolean = true,
+    busy: Boolean = false,
 ) {
     val colors = Zweisam.colors
     Button(
         onClick,
-        modifier.heightIn(min = 48.dp),
+        modifier.heightIn(min = 48.dp).alpha(if (enabled && !busy) 1f else 0.65f),
+        enabled = enabled && !busy,
         shape = RoundedCornerShape(14.dp),
         colors =
             if (primary) {
-                ButtonDefaults.buttonColors(colors.primary, colors.onPrimary)
+                ButtonDefaults.buttonColors(colors.primary, colors.onPrimary, colors.primary, colors.onPrimary)
             } else {
-                ButtonDefaults.buttonColors(colors.card, colors.foreground)
+                ButtonDefaults.buttonColors(colors.card, colors.foreground, colors.card, colors.foreground)
             },
         elevation = null,
         border = if (primary) null else BorderStroke(1.dp, colors.border),
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
     ) {
-        if (icon != null) {
+        if (busy) {
+            CircularProgressIndicator(
+                Modifier.size(20.dp).clearAndSetSemantics {},
+                color = LocalContentColor.current,
+                strokeWidth = 3.dp,
+                trackColor = LocalContentColor.current.copy(alpha = 0.35f),
+                strokeCap = StrokeCap.Butt,
+                gapSize = 0.dp,
+            )
+            Spacer(Modifier.width(8.dp))
+        } else if (icon != null) {
             DecorativeIcon(icon)
             Spacer(Modifier.width(8.dp))
         }

@@ -52,7 +52,6 @@ import com.hypergrapher.zweisam.text.clock
 import com.hypergrapher.zweisam.ui.CopyButton
 import com.hypergrapher.zweisam.ui.Icons
 import com.hypergrapher.zweisam.ui.LocalCopy
-import com.hypergrapher.zweisam.ui.Logo
 import com.hypergrapher.zweisam.ui.OutlineButton
 import com.hypergrapher.zweisam.ui.Page
 import com.hypergrapher.zweisam.ui.PrimaryButton
@@ -65,7 +64,10 @@ private const val MEGA = 1_000_000f
 private val numberWidth = 88.dp
 
 @Composable
-fun SpeedPage(viewModel: SpeedViewModel) {
+fun SpeedPage(
+    viewModel: SpeedViewModel,
+    onBack: () -> Unit,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val ask =
@@ -90,6 +92,7 @@ fun SpeedPage(viewModel: SpeedViewModel) {
             finish = viewModel::finishTalking,
             cancel = viewModel::cancelTalking,
             openSettings = { context.openAppSettings() },
+            back = onBack,
         ),
     )
 }
@@ -100,6 +103,7 @@ class SpeedActions(
     val finish: () -> Unit = {},
     val cancel: () -> Unit = {},
     val openSettings: () -> Unit = {},
+    val back: () -> Unit = {},
 )
 
 private fun Context.openAppSettings() =
@@ -121,7 +125,7 @@ fun SpeedScreen(
 ) {
     val t = LocalCopy.current
     val muted = Zweisam.colors.mutedForeground
-    Page(t.speedTitle, start = { Box(Modifier.padding(start = 9.dp, end = 9.dp)) { Logo(24.dp) } }) {
+    Page(t.speedTitle, actions.back) {
         when (val step = state.step) {
             Step.NoAddress -> {
                 Problem(t.addressMissing)
