@@ -8,7 +8,7 @@ Update this in every milestone PR: the date, the PR, anything done differently f
 | Web changes | live | | 30 December 2026 |
 | A1 Look and sign-in | done | [3](https://github.com/HyperGrapher/zweisam-android/pull/3) | 30 December 2026 |
 | A2 Conversation | phone test passed, click and rings added after it | [4](https://github.com/HyperGrapher/zweisam-android/pull/4) | 30 December 2026 |
-| A3 Write, translate, send | waiting for the phone test | | 30 December 2026 |
+| A3 Write, translate, send | waiting for the phone test | [5](https://github.com/HyperGrapher/zweisam-android/pull/5) | 30 December 2026 |
 | A4 Voice | not started | | |
 | A5 Names, settings, photo | not started | | |
 | A6 Notifications | not started | | |
