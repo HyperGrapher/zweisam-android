@@ -9,7 +9,7 @@ Update this in every milestone PR: the date, the PR, anything done differently f
 | A1 Look and sign-in | done | [3](https://github.com/HyperGrapher/zweisam-android/pull/3) | 30 December 2026 |
 | A2 Conversation | phone test passed, click and rings added after it | [4](https://github.com/HyperGrapher/zweisam-android/pull/4) | 30 December 2026 |
 | A3 Write, translate, send | merged | [5](https://github.com/HyperGrapher/zweisam-android/pull/5) | 30 December 2026 |
-| A4 Voice | waiting for the phone test | | 30 December 2026 |
+| A4 Voice | waiting for the phone test | [6](https://github.com/HyperGrapher/zweisam-android/pull/6) | 30 December 2026 |
 | A5 Names, settings, photo | not started | | |
 | A6 Notifications | not started | | |
 | A7 Android extras | optional | | |
