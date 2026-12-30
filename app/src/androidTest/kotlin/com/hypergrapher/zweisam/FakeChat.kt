@@ -49,8 +49,8 @@ class FakeChat(
     }
 
     private fun message(number: Int): Message {
-        // 50 a day, from a Monday on.
-        val time = FIRST.plusDays(((number - 1) / 50).toLong()).plusMinutes(number.toLong() % 50)
+        // 50 a day, from a Monday on, each one later than the one before.
+        val time = FIRST.plusDays(((number - 1) / 50).toLong()).plusMinutes((number - 1L) % 50)
         val long = if (number % 25 == 12) " uzun".repeat(1600) else ""
         return Message(
             "id$number",
