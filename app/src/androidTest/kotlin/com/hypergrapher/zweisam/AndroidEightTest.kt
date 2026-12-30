@@ -12,10 +12,14 @@ import android.os.Debug
 import android.os.ParcelFileDescriptor.AutoCloseInputStream
 import android.util.Log
 import android.view.ViewGroup
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -26,6 +30,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.swipeDown
 import androidx.core.graphics.createBitmap
 import androidx.exifinterface.media.ExifInterface
@@ -205,12 +210,20 @@ class AndroidEightTest {
         rule.onNodeWithContentDescription(t.turkish).performTextInput("aşkım")
         rule.onNodeWithContentDescription(t.german).performTextInput("mein Schatz")
         // With the keyboard up, the button has to be within reach.
+        rule.waitForIdle()
         rule
             .onNodeWithText(t.save)
             .performScrollTo()
             .assertIsDisplayed()
-            .performClick()
-        rule.waitUntil(30_000) { chat.words.value.isNotEmpty() }
+            .assertIsEnabled()
+            // Not by a touch at a place: the sheet may still be moving with the keyboard.
+            .performSemanticsAction(SemanticsActions.OnClick)
+        try {
+            rule.waitUntil(30_000) { chat.words.value.isNotEmpty() }
+        } catch (e: ComposeTimeoutException) {
+            // What is on the screen says why.
+            throw AssertionError(rule.onAllNodes(isRoot()).printToString(), e)
+        }
         assertEquals(
             "aşkım",
             chat.words.value

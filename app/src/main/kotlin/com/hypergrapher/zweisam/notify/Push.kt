@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -75,8 +76,7 @@ class Push(
                     forget()
                     return@collectLatest
                 }
-                if (backend == null) return@collectLatest
-                backend.ready.first { it }
+                if (backend == null || !backend.knows()) return@collectLatest
                 backend.pushKey().collect { key ->
                     possibleState.value = key != null
                     if (key != null && !off && allowed()) attempt { registrar.register(key) }
@@ -88,9 +88,12 @@ class Push(
             if (person != null && backend != null && !off && address != null) backend to address else null
         }.collectLatest { now ->
             val (backend, address) = now ?: return@collectLatest
-            backend.ready.first { it }
+            if (!backend.knows()) return@collectLatest
             while (!quietly { backend.pushSubscribe(address) }) delay(AGAIN_MS)
         }
+
+    /** Waits until the server knows who asks. False if it never will. */
+    private suspend fun ChatBackend.knows() = ready.firstOrNull { it } != null
 
     /** From [PushService]. */
     suspend fun arrived(address: Address) {
