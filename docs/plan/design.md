@@ -13,19 +13,21 @@ The web app's look, not Android's default one. [android.html](../mockups/android
 
 `ZweisamTheme` holds them. Material 3 gives behaviour, touch and accessibility, but its colours, shapes and text styles are replaced completely. No dynamic colours.
 
-| Token | Light | Dark |
-|---|---|---|
-| background | `#fbfcfd` | `#0f151b` |
-| foreground | `#17202b` | `#edf2f6` |
-| card | `#ffffff` | `#182029` |
-| muted | `#eef2f5` | `#1f2933` |
-| mutedForeground | `#54606d` | `#a5b2be` |
-| border | `#dbe2e8` | `#2c3844` |
-| destructive, destructiveTint | `#a92318`, `#fdeeec` | `#ff9c8f`, `#3a1c19` |
-| warnTint, warnInk | `#fdf3dc`, `#6b4a00` | `#352a10`, `#f5d58c` |
-| turquoise, pale | `#0b6e79`, `#dcf0f1` | `#5cc4ce`, `#143a40` |
-| tulip, pale | `#bf3c2c`, `#fbe7e3` | `#ff8f7d`, `#4a231d` |
-| onPrimary | `#ffffff` | `#0f151b` |
+**Dark only.** Burak decided on 30 December 2026 that the app has no light theme, whatever the phone says. The mockups have a button for their dark side.
+
+| Token | Dark |
+|---|---|
+| background | `#0f151b` |
+| foreground | `#edf2f6` |
+| card | `#182029` |
+| muted | `#1f2933` |
+| mutedForeground | `#a5b2be` |
+| border | `#2c3844` |
+| destructive, destructiveTint | `#ff9c8f`, `#3a1c19` |
+| warnTint, warnInk | `#352a10`, `#f5d58c` |
+| turquoise, pale | `#5cc4ce`, `#143a40` |
+| tulip, pale | `#ff8f7d`, `#4a231d` |
+| onPrimary | `#0f151b` |
 
 `primary`, `primaryTint` and `partnerTint` follow the signed-in person. Before that: turquoise if the phone is in Turkish, otherwise tulip.
 
@@ -69,7 +71,6 @@ Leave out the texts about installing. New ones, worded for this plan:
 | `recordingKeptText` | 2:10 uzunluğundaki kaydın telefonda duruyor. | Sie ist 2:10 lang und nur auf dem Handy. |
 | `writeDown` | Yazıya dök | Aufschreiben |
 | `unsentLost` | Bekleyen mesajlar silinecek | Wartende Nachrichten werden gelöscht |
-| `look`, `light`, `dark`, `auto` | Görünüm, Açık, Koyu, Otomatik | Aussehen, Hell, Dunkel, Automatisch |
 | `version` | Sürüm | Version |
 | `crashed` | Zweisam geçen sefer kapandı | Zweisam wurde letztes Mal beendet |
 | `crashedText` | Ayrıntıları kopyalayıp geliştiren ajana gönderebilirsin. İçinde mesaj yok. | Du kannst die Details kopieren und weitergeben. Es stehen keine Nachrichten darin. |

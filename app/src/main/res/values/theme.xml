@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only what shows before the first frame. Everything else is in ZweisamTheme. -->
+<resources>
+    <color name="background">#0f151b</color>
+    <color name="icon_background">#ffffff</color>
+
+    <style name="Theme.Zweisam" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+    </style>
+</resources>

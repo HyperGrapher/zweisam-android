@@ -7,8 +7,8 @@ Mockups: `a5/*`, web `m5/*`. In the web repository: `src/features/names/`, `sett
 ## Build
 
 1. Names and words: list, add, change, delete with undo, empty, full at 200.
-2. Settings: photo, default translator, scores, DeepL allowance (`usage:refresh`, then `usage:summary`), look, names, speed test, version, sign out.
-3. The look: light and dark, light at first. From Android 10 on also automatic, and that is then the default.
+2. Settings: photo, default translator, scores, DeepL allowance (`usage:refresh`, then `usage:summary`), names, speed test, version, sign out.
+3. No "Görünüm", although `a5/*` shows it: the app is dark only, see [design.md](design.md#tokens).
 4. The photo: choose, move, zoom, save. Turn it the right way up first (`ExifInterface`), cut it to 320 × 320, JPEG of at most 300,000 bytes, `avatars:upload` with a `ByteArray`. Drawing it again also removes where it was taken. The arithmetic is in the web's `crop.ts`, with tests.
 5. The row for notifications comes with A6.
 
@@ -19,4 +19,4 @@ Mockups: `a5/*`, web `m5/*`. In the web repository: `src/features/names/`, `sett
 
 ## For Burak
 
-Phone test: add a pet name and say it, choose a photo, look at it on Susi's phone, switch to dark and back.
+Phone test: add a pet name and say it, choose a photo, look at it on Susi's phone.

@@ -6,7 +6,7 @@ Read: [design.md](design.md), [sign-in.md](sign-in.md), [backend.md](backend.md)
 
 ## Build
 
-1. `ZweisamTheme` with all tokens, font, icons, logo, and the shared parts: buttons, field, switch of two, sheet, note, toast, rows, page with title and back button. One screenshot shows them all, light and dark.
+1. `ZweisamTheme` with all tokens, font, icons, logo, and the shared parts: buttons, field, switch of two, sheet, note, toast, rows, page with title and back button. One screenshot shows them all.
 2. `Copy.kt` with its tests.
 3. `SessionStore`, `WebApi`, `ZweisamAuth`, `AppContainer` with the Convex client.
 4. The sign-in page with all states: ready, busy, wrong, locked, failed, and with the keyboard open.
