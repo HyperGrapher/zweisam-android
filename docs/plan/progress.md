@@ -10,8 +10,8 @@ Update this in every milestone PR: the date, the PR, anything done differently f
 | A2 Conversation | phone test passed, click and rings added after it | [4](https://github.com/HyperGrapher/zweisam-android/pull/4) | 30 December 2026 |
 | A3 Write, translate, send | merged | [5](https://github.com/HyperGrapher/zweisam-android/pull/5) | 30 December 2026 |
 | A4 Voice | done, voice works on the phone | [6](https://github.com/HyperGrapher/zweisam-android/pull/6) | 30 December 2026 |
-| A5 Names, settings, photo | waiting for the phone test | [7](https://github.com/HyperGrapher/zweisam-android/pull/7) | 30 December 2026 |
-| A6 Notifications | waiting for the phone test | | 30 December 2026 |
+| A5 Names, settings, photo | merged, phone test not reported | [7](https://github.com/HyperGrapher/zweisam-android/pull/7) | 30 December 2026 |
+| A6 Notifications | waiting for the phone test | [8](https://github.com/HyperGrapher/zweisam-android/pull/8) | 30 December 2026 |
 | A7 Android extras | optional | | |
 
 ## Speed on the S7 Edge
