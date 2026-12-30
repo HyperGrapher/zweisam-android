@@ -4,7 +4,7 @@ Update this in every milestone PR: the date, the PR, anything done differently f
 
 | Milestone | State | PR | Notes |
 |---|---|---|---|
-| A0 Foundation and speed check | built, waiting for the phone test | [2](https://github.com/HyperGrapher/zweisam-android/pull/2) | 30 December 2026. Burak's numbers decide whether A1 starts |
+| A0 Foundation and speed check | built and tested on the phone | [2](https://github.com/HyperGrapher/zweisam-android/pull/2) | 30 December 2026. 1.4 s instead of 5 s. Burak decides whether A1 starts |
 | Web changes | not started | | |
 | A1 Look and sign-in | not started | | |
 | A2 Conversation | not started | | |
@@ -20,9 +20,11 @@ Seconds for 10 seconds of speech, with the same clip. The first line is "Hız te
 
 | | Seconds |
 |---|---|
-| Web app | |
-| Android, all cores: 1 / 2 / 4 threads | |
-| Android, fast cores: 1 / 2 / 4 threads | |
+| Web app | 5 |
+| Android, all cores: 1 / 2 / 4 threads | 2.7 / 1.7 / 2.0 |
+| Android, fast cores: 1 / 2 / 4 threads | 2.7 / 1.9 / **1.4** |
+
+Measured on 30 December 2026 with Android 8.0.0. The best setup is 4 threads on the fast cores, about 3.5 times as fast as the web app. The clip was written without a mistake. 10 seconds of Burak's own voice were written 1.1 seconds after the end.
 
 ## Differences from the plan
 
@@ -40,4 +42,4 @@ Seconds for 10 seconds of speech, with the same clip. The first line is "Hız te
 
 ## Open for Burak
 
-- The numbers of the phone test, in the table above, and the decision about A1.
+- The decision about A1. The mark was at most half the web app's time, and it is reached.
