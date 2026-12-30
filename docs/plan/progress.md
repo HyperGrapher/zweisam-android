@@ -9,8 +9,8 @@ Update this in every milestone PR: the date, the PR, anything done differently f
 | A1 Look and sign-in | done | [3](https://github.com/HyperGrapher/zweisam-android/pull/3) | 30 December 2026 |
 | A2 Conversation | phone test passed, click and rings added after it | [4](https://github.com/HyperGrapher/zweisam-android/pull/4) | 30 December 2026 |
 | A3 Write, translate, send | merged | [5](https://github.com/HyperGrapher/zweisam-android/pull/5) | 30 December 2026 |
-| A4 Voice | waiting for the phone test | [6](https://github.com/HyperGrapher/zweisam-android/pull/6) | 30 December 2026 |
-| A5 Names, settings, photo | not started | | |
+| A4 Voice | done, voice works on the phone | [6](https://github.com/HyperGrapher/zweisam-android/pull/6) | 30 December 2026 |
+| A5 Names, settings, photo | waiting for the phone test | [7](https://github.com/HyperGrapher/zweisam-android/pull/7) | 30 December 2026 |
 | A6 Notifications | not started | | |
 | A7 Android extras | optional | | |
 
@@ -28,7 +28,7 @@ Measured on 30 December 2026 with Android 8.0.0. The best setup is 4 threads on 
 
 ## Waiting times on the S7 Edge
 
-From the tap on "Bitir" until the text is there, with A4. Burak fills this in.
+From the tap on "Bitir" until the text is there, with A4. Burak found on 30 December 2026 that dictation works well, without counting the seconds. The app doesn't show them.
 
 | Spoken | Seconds of waiting |
 |---|---|
@@ -104,8 +104,19 @@ From the tap on "Bitir" until the text is there, with A4. Burak fills this in.
 - "Ayarları aç" shows once the system no longer asks for the microphone.
 - Not tried: a real voice, the orb's speed on the S7 Edge, a phone call during a recording.
 
+**A5**
+
+- The settings button sits where the sign-out button was. Signing out is at the end of the settings.
+- Improved on the web app: my photo sits at the top with a ring and a camera sign, the number of words shows on their row, a note is in italics, and "Sil" is red.
+- No "Görünüm" (dark only) and no row for notifications (A6).
+- Without a connection nothing is saved or deleted, and the app says so. Convex would otherwise hold it back without a word.
+- "Hız testi" keeps its result with the setup. A phone that measured before A5 shows the number after the next test.
+- Not tried: the phone's own gallery, and the real `phrases:save`, `avatars:upload` and `usage:summary`.
+
+- Asked for after the A5 pull request: "Tüm sohbetleri sil" at the end of the settings deletes the whole conversation, for both, to clear away test chats. It needs `messages:clear`, a change in the web repository that only Burak's account can call. Only the app has the button.
+
 ## Open for Burak
 
-- The A4 phone test in its pull request, and the waiting times above.
+- The A5 phone test in its pull request.
 - A short phone test of the click and the rings.
 - After an hour in the pocket, a new message should show within 3 seconds. If it takes longer, the app has to make a new Convex client when it comes back, see `a2-conversation.md`.

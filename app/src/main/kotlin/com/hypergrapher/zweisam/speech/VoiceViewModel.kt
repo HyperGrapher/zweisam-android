@@ -45,6 +45,7 @@ const val BARS = 20
 private const val PIECES_PER_BAR = 2
 private const val BYTES_PER_SECOND = 2 * SAMPLE_RATE
 private const val FULL_SCALE = 32_768f
+private const val MS_PER_SECOND = 1000.0
 
 /** A kept recording is written down slowly and safely, in case the fast way is what closed the app. */
 private val CAREFUL = Setup(threads = 1, fastCores = false)
@@ -87,6 +88,19 @@ sealed interface SpeechState {
     val busy get() = this is Recording || this is Writing
 }
 
+/** The speed test in the settings. */
+sealed interface SpeedRow {
+    /** How long 10 seconds of speech take, or null if that was never measured. */
+    data class Idle(
+        val seconds: Double? = null,
+    ) : SpeedRow
+
+    data object Testing : SpeedRow
+
+    /** The model isn't on the phone yet. */
+    data object Missing : SpeedRow
+}
+
 /** From the tap on the microphone to the text, as the web app's `use-speech.ts`. */
 class VoiceViewModel(
     /** Null without the web app's address. */
@@ -106,6 +120,9 @@ class VoiceViewModel(
     private val current = MutableStateFlow<SpeechState>(SpeechState.Off)
     val state: StateFlow<SpeechState> = current.asStateFlow()
 
+    private val speedRow = MutableStateFlow<SpeedRow>(SpeedRow.Idle())
+    val speed: StateFlow<SpeedRow> = speedRow.asStateFlow()
+
     private val known = names.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     private val visible = MutableStateFlow(false)
 
@@ -119,6 +136,7 @@ class VoiceViewModel(
     init {
         recover()
         viewModelScope.launch { prepare() }
+        viewModelScope.launch { speedRow.value = SpeedRow.Idle(settings.seconds()) }
         viewModelScope.launch {
             signedOut()
             cancel()
@@ -155,17 +173,45 @@ class VoiceViewModel(
     private suspend fun measure(models: ModelStore) {
         // In the background the phone only gives slow cores, and the numbers would be wrong.
         visible.first { it }
+        val before = speedRow.value
+        speedRow.value = SpeedRow.Testing
+        var after = before
         try {
             val clip = models.clip()
             SpeedTest(engine).run(clip, lang).toList().fastest()?.let {
                 engine.setUp(it.setup)
-                settings.save(it.setup)
+                val seconds = it.ms!! / MS_PER_SECOND
+                settings.save(it.setup, seconds)
+                after = SpeedRow.Idle(seconds)
             }
         } catch (_: IOException) {
             // Next time.
         } catch (_: IllegalStateException) {
             // Next time.
+        } finally {
+            speedRow.value = after
         }
+    }
+
+    /** "Hız testi" in the settings. */
+    fun testSpeed() {
+        if (test?.isActive == true || talk?.isActive == true) return
+        val models = models
+        val ready = models?.state?.value as? ModelState.Ready
+        if (models == null || ready == null) {
+            speedRow.value = SpeedRow.Missing
+            return
+        }
+        test =
+            viewModelScope.launch {
+                try {
+                    engine.ensure(ready.files, settings.setup() ?: CAREFUL)
+                } catch (_: IllegalStateException) {
+                    speedRow.value = SpeedRow.Missing
+                    return@launch models.discard()
+                }
+                measure(models)
+            }
     }
 
     /** The microphone was tapped, and the app may use it. The text goes to [at]. */
@@ -356,6 +402,9 @@ class VoiceViewModel(
         panel?.cancel()
         show(SpeechState.Off)
     }
+
+    /** Another page covers the conversation. That ends a recording and keeps what was said. */
+    fun leave() = recorder.finish()
 
     fun microphoneBlocked() = show(SpeechState.Problem(SpeechState.Problem.What.Blocked))
 

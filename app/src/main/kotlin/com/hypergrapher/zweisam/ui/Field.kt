@@ -14,10 +14,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.maxLength
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -66,6 +69,33 @@ fun EmailField(
                 autoCorrectEnabled = false,
                 KeyboardType.Email,
                 ImeAction.Next,
+            ),
+        lineLimits = TextFieldLineLimits.SingleLine,
+        interactionSource = touches,
+        cursorBrush = SolidColor(Zweisam.colors.primary),
+        decorator = { text -> Frame(touches) { text() } },
+    )
+}
+
+/** One line of at most [most] characters. The keyboard is told its [language], if it has one. */
+@Composable
+fun LineField(
+    state: TextFieldState,
+    label: String,
+    language: String?,
+    most: Int,
+) = Labelled(label) {
+    val touches = remember { MutableInteractionSource() }
+    BasicTextField(
+        state,
+        Modifier.semantics { contentDescription = label },
+        textStyle = Zweisam.type.field.copy(color = Zweisam.colors.foreground),
+        inputTransformation = InputTransformation.maxLength(most),
+        keyboardOptions =
+            KeyboardOptions(
+                KeyboardCapitalization.None,
+                imeAction = ImeAction.Next,
+                hintLocales = language?.let { LocaleList(it) },
             ),
         lineLimits = TextFieldLineLimits.SingleLine,
         interactionSource = touches,

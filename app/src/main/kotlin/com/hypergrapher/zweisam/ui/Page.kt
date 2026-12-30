@@ -81,10 +81,11 @@ fun Header(
 fun Page(
     title: String,
     onBack: () -> Unit,
+    action: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(Modifier.fillMaxSize().background(Zweisam.colors.background)) {
-        Header(title, start = { IconButton(Icons.Back, LocalCopy.current.back, onBack) })
+        Header(title, start = { IconButton(Icons.Back, LocalCopy.current.back, onBack) }, end = action)
         Column(
             Modifier
                 .weight(1f)

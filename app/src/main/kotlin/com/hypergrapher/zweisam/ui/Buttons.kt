@@ -60,11 +60,16 @@ fun GhostButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
+    /** In red, for what throws something away. */
+    destructive: Boolean = false,
 ) = TextButton(
     onClick,
     modifier.heightIn(min = 48.dp),
     shape = RoundedCornerShape(14.dp),
-    colors = ButtonDefaults.textButtonColors(contentColor = Zweisam.colors.primary),
+    colors =
+        ButtonDefaults.textButtonColors(
+            contentColor = if (destructive) Zweisam.colors.destructive else Zweisam.colors.primary,
+        ),
     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
 ) {
     if (icon != null) {

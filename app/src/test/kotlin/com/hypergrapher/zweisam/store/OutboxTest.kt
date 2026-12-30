@@ -8,9 +8,11 @@ import com.hypergrapher.zweisam.FakeBackend
 import com.hypergrapher.zweisam.waitUntil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -24,12 +26,13 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class OutboxTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
-    private val scope = CoroutineScope(Dispatchers.Default)
+    private val scope = CoroutineScope(Job() + Dispatchers.Default)
     private var database: MessageDatabase? = null
 
     @After
     fun close() {
-        scope.cancel()
+        // To the end, or a job still reads while the database closes, and a later test gets the blame.
+        runBlocking { scope.coroutineContext.job.cancelAndJoin() }
         database?.close()
     }
 

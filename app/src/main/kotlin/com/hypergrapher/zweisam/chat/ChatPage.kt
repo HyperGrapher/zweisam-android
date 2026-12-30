@@ -57,11 +57,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.repeatOnLifecycle
 import com.hypergrapher.zweisam.Person
 import com.hypergrapher.zweisam.backend.Progress
 import com.hypergrapher.zweisam.dock.Discarded
@@ -84,7 +80,6 @@ import com.hypergrapher.zweisam.ui.LocalCopy
 import com.hypergrapher.zweisam.ui.Logo
 import com.hypergrapher.zweisam.ui.OutlineButton
 import com.hypergrapher.zweisam.ui.PrimaryButton
-import com.hypergrapher.zweisam.ui.Sheet
 import com.hypergrapher.zweisam.ui.WarnNote
 import com.hypergrapher.zweisam.ui.Zweisam
 import com.hypergrapher.zweisam.ui.glow
@@ -97,17 +92,9 @@ fun ChatPage(
     writing: DockViewModel,
     voice: VoiceViewModel,
     me: Person,
-    onSignOut: () -> Unit,
+    onSettings: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val click = rememberClick()
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(viewModel, me, lifecycle) {
-        // Only while the app is in front.
-        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            viewModel.arrived.collect { author -> if (author != me.id) click() }
-        }
-    }
     val speech by voice.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     // Where the text goes that is said after the system has asked.
@@ -130,9 +117,7 @@ fun ChatPage(
             ask.launch(MICROPHONE)
         }
     }
-    // Leaving the app ends the recording and keeps what was said.
-    LifecycleEventEffect(Lifecycle.Event.ON_START) { voice.shown(true) }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { voice.shown(false) }
+    DisposableEffect(voice) { onDispose { voice.leave() } }
     KeepScreenOn(speech.busy)
     BackHandler(enabled = writing.state.mode != Mode.Idle) { writing.back() }
     // Later, so it goes first. What is being said is never thrown away by a button of the phone.
@@ -144,7 +129,6 @@ fun ChatPage(
             discarded = null
         }
     }
-    var asking by remember { mutableStateOf(false) }
     val events =
         remember(writing) {
             DockEvents(
@@ -183,8 +167,7 @@ fun ChatPage(
         me,
         today(),
         viewModel.opened,
-        // Signing out would lose what waits, so that is asked first.
-        onSignOut = { if (state?.unsent == true) asking = true else onSignOut() },
+        onSettings = onSettings,
         viewModel::loadOlder,
         viewModel::read,
         viewModel::rate,
@@ -206,10 +189,6 @@ fun ChatPage(
                 speechEvents = speechEvents,
             ),
     )
-    if (asking) {
-        val t = LocalCopy.current
-        Sheet(t.signOut, { asking = false }) { Losing(onSignOut, { asking = false }) }
-    }
 }
 
 /** What the sheet says before signing out with messages still waiting. */
@@ -272,7 +251,7 @@ fun ChatScreen(
     me: Person,
     today: LocalDate,
     opened: MutableSet<String>,
-    onSignOut: () -> Unit = {},
+    onSettings: () -> Unit = {},
     onLoadOlder: () -> Unit = {},
     onRead: (ids: List<String>) -> Unit = {},
     onRate: (id: String, rating: String) -> Unit = { _, _ -> },
@@ -295,8 +274,7 @@ fun ChatScreen(
                 }
             },
             subtitle = t.reading,
-            // Only until A5, when the settings take this place.
-            end = { IconButton(Icons.SignOut, t.signOut, onSignOut) },
+            end = { IconButton(Icons.Settings, t.settings, onSettings) },
         )
         // With a dock, the space behind the phone's bar is the dock's. The keyboard is not.
         val bottom =

@@ -5,6 +5,7 @@ import com.hypergrapher.zweisam.backend.ChatBackend
 import com.hypergrapher.zweisam.backend.MessagesPage
 import com.hypergrapher.zweisam.backend.Phrase
 import com.hypergrapher.zweisam.backend.Progress
+import com.hypergrapher.zweisam.backend.Summary
 import com.hypergrapher.zweisam.backend.Translation
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
@@ -25,6 +26,37 @@ open class FakeBackend : ChatBackend {
     override fun engine(): Flow<String> = emptyFlow()
 
     override fun phrases(): Flow<List<Phrase>> = emptyFlow()
+
+    val saved = mutableListOf<List<String?>>()
+
+    override suspend fun savePhrase(
+        id: String?,
+        tr: String,
+        de: String,
+        note: String?,
+    ) {
+        saved += listOf(id, tr, de, note)
+    }
+
+    val removed = mutableListOf<String>()
+
+    override suspend fun removePhrase(id: String) {
+        removed += id
+    }
+
+    override fun summary(): Flow<Summary> = emptyFlow()
+
+    override suspend fun refreshUsage() = Unit
+
+    override suspend fun uploadAvatar(image: ByteArray) = Unit
+
+    override suspend fun removeAvatar() = Unit
+
+    var cleared = 0
+
+    override suspend fun clearMessages() {
+        cleared++
+    }
 
     val engines = mutableListOf<String>()
 
