@@ -37,7 +37,7 @@ const val MAX_PHRASES = 200
 const val MAX_PHRASE = 80
 
 /** What to say in passing. */
-enum class Said { NotSaved, PhotoFailed }
+enum class Said { NotSaved, PhotoFailed, Cleared, NotCleared }
 
 data class SettingsState(
     val engine: Engine? = null,
@@ -139,6 +139,14 @@ class SettingsViewModel(
     ): Boolean = call { it.savePhrase(id, tr.trim(), de.trim(), note.trim().ifEmpty { null }) }
 
     fun delete(phrase: Phrase): Boolean = call { it.removePhrase(phrase._id) }
+
+    /** The conversation, for both. The phone's copy goes with the server's next answer. */
+    fun clearChats() {
+        call(Said.NotCleared) {
+            it.clearMessages()
+            saying.trySend(Said.Cleared)
+        }
+    }
 
     fun removePhoto() {
         call { it.removeAvatar() }

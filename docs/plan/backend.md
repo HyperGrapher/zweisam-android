@@ -21,6 +21,7 @@ Names are written `file:function`. All of them need a signed-in person and take 
 | `messages:send` | mutation | `clientId`, `original`, `translated`, `engine`, `input` | the message's id. The same `clientId` twice is one message |
 | `messages:markRead` | mutation | `ids`, at most 100 | null |
 | `messages:rate` | mutation | `id`, `rating` | null. The same rating again removes it |
+| `messages:clear` | mutation | | Deletes every message, only for Burak. `true` while there are more |
 | `translate:run` | action | `text`, `engine`, `jobId`, `direction`, `avoid?` | `{ text, engine, switchedFrom? }` or `{ error }` |
 | `translate:progress` | query | `jobId` | null or `{ done, total }` |
 | `settings:get` | query | | `{ engine }` |

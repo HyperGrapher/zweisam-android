@@ -49,6 +49,7 @@ class SettingsEvents(
     val names: () -> Unit = {},
     val testSpeed: () -> Unit = {},
     val signOut: () -> Unit = {},
+    val clearChats: () -> Unit = {},
 )
 
 @Composable
@@ -116,6 +117,10 @@ fun SettingsPage(
             },
         )
         OutlineButton(t.signOut, events.signOut, Modifier.fillMaxWidth(), Icons.SignOut)
+        // The server only lets Burak.
+        if (me == Person.Burak) {
+            GhostButton(t.clearChats, events.clearChats, Modifier.fillMaxWidth(), destructive = true)
+        }
     }
 }
 

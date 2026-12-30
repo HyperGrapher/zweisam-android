@@ -52,4 +52,13 @@ class SettingsViewModelTest {
             assertTrue(backend.saved.isEmpty())
             assertTrue(backend.removed.isEmpty())
         }
+
+    @Test
+    fun `without a connection no chat is deleted, so none goes later by surprise`() =
+        runBlocking {
+            val model = model(online = false)
+            model.clearChats()
+            assertEquals(Said.NotCleared, model.said.first())
+            assertEquals(0, backend.cleared)
+        }
 }

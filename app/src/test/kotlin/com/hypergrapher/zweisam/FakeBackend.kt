@@ -52,6 +52,12 @@ open class FakeBackend : ChatBackend {
 
     override suspend fun removeAvatar() = Unit
 
+    var cleared = 0
+
+    override suspend fun clearMessages() {
+        cleared++
+    }
+
     val engines = mutableListOf<String>()
 
     override suspend fun setEngine(engine: String) {

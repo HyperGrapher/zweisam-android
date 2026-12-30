@@ -182,6 +182,8 @@ class ChatViewModel(
                 .forEach { arrivals.tryEmit(it) }
         }
         newest = maxOf(before ?: 0.0, page.page.firstOrNull()?._creationTime ?: 0.0)
+        // Also while no screen looks, or a deleted message would come back from what was waiting.
+        sent += page.page.map { it.clientId }
     }
 
     /** The oldest one shown comes near: 30 more, once the ones before have arrived. */

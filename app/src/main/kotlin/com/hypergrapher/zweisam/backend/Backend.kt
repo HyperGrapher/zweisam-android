@@ -139,6 +139,13 @@ class Backend(
         client.mutation<String?>("messages:markRead", mapOf("ids" to ids))
     }
 
+    override suspend fun clearMessages() {
+        // Some at a time, true while there are more.
+        do {
+            val more = client.mutation<Boolean>("messages:clear", emptyMap<String, Any>())
+        } while (more)
+    }
+
     override suspend fun rate(
         id: String,
         rating: String,

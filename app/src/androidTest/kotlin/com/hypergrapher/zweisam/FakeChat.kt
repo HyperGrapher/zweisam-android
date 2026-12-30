@@ -62,6 +62,8 @@ class FakeChat(
 
     override suspend fun removeAvatar() = Unit
 
+    override suspend fun clearMessages() = Unit
+
     override fun newest(count: Int): Flow<MessagesPage> =
         flow {
             if (answering) {

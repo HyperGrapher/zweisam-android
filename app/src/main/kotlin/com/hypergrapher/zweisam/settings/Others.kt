@@ -3,8 +3,11 @@ package com.hypergrapher.zweisam.settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -25,8 +28,11 @@ import com.hypergrapher.zweisam.backend.Phrase
 import com.hypergrapher.zweisam.chat.Losing
 import com.hypergrapher.zweisam.speech.VoiceViewModel
 import com.hypergrapher.zweisam.ui.LocalCopy
+import com.hypergrapher.zweisam.ui.OutlineButton
+import com.hypergrapher.zweisam.ui.PrimaryButton
 import com.hypergrapher.zweisam.ui.Sheet
 import com.hypergrapher.zweisam.ui.Toast
+import com.hypergrapher.zweisam.ui.WarnNote
 import kotlinx.coroutines.delay
 
 private const val SAID_MS = 3000L
@@ -59,6 +65,7 @@ internal fun Others(
     var deleted by remember { mutableStateOf<Phrase?>(null) }
     var open by remember { mutableStateOf<Open?>(null) }
     var asking by remember { mutableStateOf(false) }
+    var clearing by remember { mutableStateOf(false) }
     LaunchedEffect(viewModel) {
         viewModel.refreshUsage()
         viewModel.said.collect { said = it }
@@ -112,13 +119,21 @@ internal fun Others(
                         names = { go(At.Names) },
                         testSpeed = voice::testSpeed,
                         signOut = { if (unsent) asking = true else onSignOut() },
+                        clearChats = { clearing = true },
                     ),
                 )
             }
         }
         val below = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp)
         said?.let {
-            Box(below) { Toast(if (it == Said.NotSaved) t.notSaved else t.photoFailed) }
+            val text =
+                when (it) {
+                    Said.NotSaved -> t.notSaved
+                    Said.PhotoFailed -> t.photoFailed
+                    Said.Cleared -> t.chatsCleared
+                    Said.NotCleared -> t.chatsNotCleared
+                }
+            Box(below) { Toast(text) }
         } ?: deleted?.let { old ->
             Box(below) {
                 Deleted {
@@ -146,4 +161,20 @@ internal fun Others(
         }
     }
     if (asking) Sheet(t.signOut, { asking = false }) { Losing(onSignOut, { asking = false }) }
+    if (clearing) {
+        Sheet(t.clearChats, { clearing = false }) {
+            WarnNote(t.clearWarning)
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
+                OutlineButton(t.cancel, { clearing = false }, Modifier.weight(1f))
+                PrimaryButton(
+                    t.delete,
+                    {
+                        clearing = false
+                        viewModel.clearChats()
+                    },
+                    Modifier.weight(1f),
+                )
+            }
+        }
+    }
 }

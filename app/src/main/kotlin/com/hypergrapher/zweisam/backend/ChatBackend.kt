@@ -152,6 +152,9 @@ interface ChatBackend {
     /** At most 100 at once. */
     suspend fun markRead(ids: List<String>)
 
+    /** Deletes the whole conversation, for both and for good. */
+    suspend fun clearMessages()
+
     /** The same rating again removes it. */
     suspend fun rate(
         id: String,

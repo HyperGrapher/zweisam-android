@@ -113,6 +113,8 @@ From the tap on "Bitir" until the text is there, with A4. Burak found on 30 Dece
 - "Hız testi" keeps its result with the setup. A phone that measured before A5 shows the number after the next test.
 - Not tried: the phone's own gallery, and the real `phrases:save`, `avatars:upload` and `usage:summary`.
 
+- Asked for after the A5 pull request: "Tüm sohbetleri sil" at the end of the settings deletes the whole conversation, for both, to clear away test chats. It needs `messages:clear`, a change in the web repository that only Burak's account can call. Only the app has the button.
+
 ## Open for Burak
 
 - The A5 phone test in its pull request.
