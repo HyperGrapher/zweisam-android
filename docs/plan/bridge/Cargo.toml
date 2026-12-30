@@ -1,0 +1,21 @@
+[package]
+name = "zweisam-asr"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+name = "zweisam_asr"
+crate-type = ["cdylib"]
+
+[dependencies]
+jni = "0.21"
+libc = "0.2"
+tinyasr = { path = "../tinyasr" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true
