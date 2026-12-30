@@ -61,6 +61,36 @@ class Backend(
 
     override fun phrases(): Flow<List<Phrase>> = known { client.subscribe<List<Phrase>>("phrases:list") }
 
+    override suspend fun savePhrase(
+        id: String?,
+        tr: String,
+        de: String,
+        note: String?,
+    ) {
+        val args = mapOf("tr" to tr, "de" to de)
+        val known = if (id == null) args else args + ("id" to id)
+        client.mutation<String?>("phrases:save", if (note == null) known else known + ("note" to note))
+    }
+
+    override suspend fun removePhrase(id: String) {
+        client.mutation<String?>("phrases:remove", mapOf("id" to id))
+    }
+
+    override fun summary(): Flow<Summary> = known { client.subscribe<Summary>("usage:summary") }
+
+    override suspend fun refreshUsage() {
+        client.mutation<String?>("usage:refresh", emptyMap<String, Any>())
+    }
+
+    // The library sends a ByteArray as Convex's bytes.
+    override suspend fun uploadAvatar(image: ByteArray) {
+        client.action<String?>("avatars:upload", mapOf("image" to image))
+    }
+
+    override suspend fun removeAvatar() {
+        client.mutation<String?>("avatars:remove", emptyMap<String, Any>())
+    }
+
     override val ready: Flow<Boolean> =
         client.authState.map { it is AuthState.Authenticated }.distinctUntilChanged()
 

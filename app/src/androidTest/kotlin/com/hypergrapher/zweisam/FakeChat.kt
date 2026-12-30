@@ -6,6 +6,8 @@ import com.hypergrapher.zweisam.backend.Message
 import com.hypergrapher.zweisam.backend.MessagesPage
 import com.hypergrapher.zweisam.backend.Phrase
 import com.hypergrapher.zweisam.backend.Progress
+import com.hypergrapher.zweisam.backend.Score
+import com.hypergrapher.zweisam.backend.Summary
 import com.hypergrapher.zweisam.backend.Translation
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
@@ -35,7 +37,30 @@ class FakeChat(
     /** What was sent from here, newest first. */
     val sent = MutableStateFlow(emptyList<Message>())
 
-    override fun phrases(): Flow<List<Phrase>> = flowOf(emptyList())
+    val words = MutableStateFlow(emptyList<Phrase>())
+
+    override fun phrases(): Flow<List<Phrase>> = words
+
+    override suspend fun savePhrase(
+        id: String?,
+        tr: String,
+        de: String,
+        note: String?,
+    ) {
+        words.value += Phrase(tr, de, note, "word${words.value.size}")
+    }
+
+    override suspend fun removePhrase(id: String) {
+        words.value = words.value.filter { it._id != id }
+    }
+
+    override fun summary(): Flow<Summary> = flowOf(Summary(Score(1.0, 0.0), Score(0.0, 0.0)))
+
+    override suspend fun refreshUsage() = Unit
+
+    override suspend fun uploadAvatar(image: ByteArray) = Unit
+
+    override suspend fun removeAvatar() = Unit
 
     override fun newest(count: Int): Flow<MessagesPage> =
         flow {

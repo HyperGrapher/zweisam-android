@@ -3,7 +3,9 @@ package com.hypergrapher.zweisam
 import android.Manifest
 import android.content.ClipboardManager
 import android.content.pm.PackageManager.PERMISSION_GRANTED
+import android.graphics.Bitmap
 import android.graphics.Color
+import android.net.Uri
 import android.os.Debug
 import android.os.ParcelFileDescriptor.AutoCloseInputStream
 import android.util.Log
@@ -16,11 +18,14 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import androidx.core.graphics.createBitmap
+import androidx.exifinterface.media.ExifInterface
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hypergrapher.zweisam.asr.ASR_VERSION
@@ -28,6 +33,9 @@ import com.hypergrapher.zweisam.asr.Lang
 import com.hypergrapher.zweisam.asr.MAX_RECORDING_SECONDS
 import com.hypergrapher.zweisam.asr.ModelState
 import com.hypergrapher.zweisam.asr.SAMPLE_RATE
+import com.hypergrapher.zweisam.settings.Crop
+import com.hypergrapher.zweisam.settings.readPicture
+import com.hypergrapher.zweisam.settings.toJpeg
 import com.hypergrapher.zweisam.speech.OrbView
 import com.hypergrapher.zweisam.text.copyFor
 import kotlinx.coroutines.runBlocking
@@ -127,6 +135,52 @@ class AndroidEightTest {
         }
         Log.i("zweisam-frames", "5 minutes written down, at most $most MB")
         assertTrue("$most MB", most < MOST_MB)
+    }
+
+    /** A photo of 12 megapixels, held in each of the four ways, and then a word for the list. */
+    @Test
+    fun turnsBigPhotosTheRightWayUpAndAddsAName() {
+        val file = File(app.cacheDir, "photo.jpg")
+        val photo = createBitmap(4032, 3024).apply { eraseColor(Color.GRAY) }
+        file.outputStream().use { photo.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        photo.recycle()
+        val held =
+            listOf(
+                ExifInterface.ORIENTATION_NORMAL,
+                ExifInterface.ORIENTATION_ROTATE_90,
+                ExifInterface.ORIENTATION_ROTATE_180,
+                ExifInterface.ORIENTATION_ROTATE_270,
+            )
+        for (orientation in held) {
+            ExifInterface(file).run {
+                setAttribute(ExifInterface.TAG_ORIENTATION, orientation.toString())
+                setLatLong(38.0, 35.0)
+                saveAttributes()
+            }
+            val picture = readPicture(app.contentResolver, Uri.fromFile(file))
+            val tall = orientation == held[1] || orientation == held[3]
+            assertEquals(if (tall) 960 to 1280 else 1280 to 960, picture.width to picture.height)
+            val jpeg = toJpeg(picture, Crop(0.5f, 0.5f, 1f))
+            assertEquals("the place is left out", null, ExifInterface(jpeg.inputStream()).latLong)
+        }
+
+        val chat = FakeChat(3)
+        runBlocking { app.container.sessions.signIn(Person.Burak, "session") }
+        openChat(chat)
+        rule.onNodeWithContentDescription(t.settings).performClick()
+        rule.onNodeWithText(t.names).performScrollTo().performClick()
+        rule.waitFor(t.noNames)
+        rule.onNodeWithText(t.add).performClick()
+        rule.onNodeWithContentDescription(t.turkish).performTextInput("aşkım")
+        rule.onNodeWithContentDescription(t.german).performTextInput("mein Schatz")
+        rule.onNodeWithText(t.save).performClick()
+        rule.waitFor("mein Schatz")
+        assertEquals(
+            "aşkım",
+            chat.words.value
+                .single()
+                .tr,
+        )
     }
 
     @Test

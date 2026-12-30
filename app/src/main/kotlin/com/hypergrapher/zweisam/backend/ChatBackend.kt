@@ -62,6 +62,30 @@ data class Settings(
 data class Phrase(
     val tr: String,
     val de: String,
+    val note: String? = null,
+    val _id: String = "",
+)
+
+/** How often a translator's message was called good or odd. */
+@Serializable
+data class Score(
+    val good: Double,
+    val odd: Double,
+)
+
+/** DeepL's free characters. */
+@Serializable
+data class Characters(
+    val used: Double,
+    val limit: Double,
+)
+
+/** `usage:summary`. */
+@Serializable
+data class Summary(
+    val gemma: Score,
+    val deepl: Score,
+    val characters: Characters? = null,
 )
 
 /** What the conversation and the dock ask of the backend. The queries only answer once Convex knows who is asking. */
@@ -76,6 +100,25 @@ interface ChatBackend {
 
     /** For the recognition, so it spells them right. */
     fun phrases(): Flow<List<Phrase>>
+
+    /** Without an [id] it is a new one. */
+    suspend fun savePhrase(
+        id: String?,
+        tr: String,
+        de: String,
+        note: String?,
+    )
+
+    suspend fun removePhrase(id: String)
+
+    fun summary(): Flow<Summary>
+
+    suspend fun refreshUsage()
+
+    /** A JPEG, as my own picture. */
+    suspend fun uploadAvatar(image: ByteArray)
+
+    suspend fun removeAvatar()
 
     /** Convex knows who is asking. Before that every call fails. */
     val ready: Flow<Boolean>

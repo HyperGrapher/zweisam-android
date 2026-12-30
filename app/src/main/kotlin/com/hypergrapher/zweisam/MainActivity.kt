@@ -9,18 +9,26 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.hypergrapher.zweisam.asr.Lang
 import com.hypergrapher.zweisam.chat.ChatPage
 import com.hypergrapher.zweisam.chat.ChatViewModel
+import com.hypergrapher.zweisam.chat.rememberClick
 import com.hypergrapher.zweisam.crash.CrashScreen
 import com.hypergrapher.zweisam.dock.DockViewModel
+import com.hypergrapher.zweisam.settings.Others
+import com.hypergrapher.zweisam.settings.SettingsViewModel
 import com.hypergrapher.zweisam.signin.SignInPage
 import com.hypergrapher.zweisam.signin.SignInViewModel
 import com.hypergrapher.zweisam.speech.VoiceViewModel
@@ -37,6 +45,9 @@ import java.util.Locale
 private const val FADE_MS = 220
 
 private enum class Page { Crash, SignIn, Chat }
+
+/** Where somebody who is signed in is. */
+internal enum class At { Chat, Settings, Names }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -129,7 +140,37 @@ private fun Conversation(
                 heard = writing::heard,
             )
         }
-    ChatPage(chat, writing, voice, now.person, container::signOut)
+    val settings =
+        viewModel(key = "settings-$key") {
+            SettingsViewModel(now.person, container.chat, container.online)
+        }
+    // Only while the app is in front.
+    val click = rememberClick()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(chat, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            chat.arrived.collect { author -> if (author != now.person.id) click() }
+        }
+    }
+    // Leaving the app ends a recording and keeps what was said.
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { voice.shown(true) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { voice.shown(false) }
+
+    var at by rememberSaveable { mutableStateOf(At.Chat) }
+    when (at) {
+        At.Chat -> {
+            ChatPage(chat, writing, voice, now.person) { at = At.Settings }
+        }
+
+        At.Settings, At.Names -> {
+            val unsent =
+                chat.state
+                    .collectAsStateWithLifecycle()
+                    .value
+                    ?.unsent == true
+            Others(at, { at = it }, settings, voice, now.person, unsent, container::signOut)
+        }
+    }
 }
 
 /** The same as in the web app: German for German, otherwise Turkish. Turquoise for Turkish, otherwise tulip red. */
