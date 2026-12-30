@@ -10,8 +10,8 @@ Update this in every milestone PR: the date, the PR, anything done differently f
 | A2 Conversation | phone test passed, click and rings added after it | [4](https://github.com/HyperGrapher/zweisam-android/pull/4) | 30 December 2026 |
 | A3 Write, translate, send | merged | [5](https://github.com/HyperGrapher/zweisam-android/pull/5) | 30 December 2026 |
 | A4 Voice | done, voice works on the phone | [6](https://github.com/HyperGrapher/zweisam-android/pull/6) | 30 December 2026 |
-| A5 Names, settings, photo | waiting for the phone test | [7](https://github.com/HyperGrapher/zweisam-android/pull/7) | 30 December 2026 |
-| A6 Notifications | not started | | |
+| A5 Names, settings, photo | merged, phone test not reported | [7](https://github.com/HyperGrapher/zweisam-android/pull/7) | 30 December 2026 |
+| A6 Notifications | waiting for the phone test | [8](https://github.com/HyperGrapher/zweisam-android/pull/8) | 30 December 2026 |
 | A7 Android extras | optional | | |
 
 ## Speed on the S7 Edge
@@ -114,6 +114,13 @@ From the tap on "Bitir" until the text is there, with A4. Burak found on 30 Dece
 - Not tried: the phone's own gallery, and the real `phrases:save`, `avatars:upload` and `usage:summary`.
 
 - Asked for after the A5 pull request: "Tüm sohbetleri sil" at the end of the settings deletes the whole conversation, for both, to clear away test chats. It needs `messages:clear`, a change in the web repository that only Burak's account can call. Only the app has the button.
+
+**A6**
+
+- As described in notifications.md: the backend's web push through the UnifiedPush libraries. Nothing changes on the server.
+- The switch shows only when the server has notifications. Off in the phone's settings, a tap on it opens those.
+- Checked at 1.3 times the font size: nothing is cut off. TalkBack was not tried: there is no phone here.
+- Only the phone can show that a message arrives. Susi's phone must not be locked out of the test: the messages are real.
 
 ## Open for Burak
 

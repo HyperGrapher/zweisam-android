@@ -1,5 +1,6 @@
 package com.hypergrapher.zweisam.backend
 
+import com.hypergrapher.zweisam.notify.Address
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 
@@ -80,6 +81,12 @@ data class Characters(
     val limit: Double,
 )
 
+/** `push:config`. */
+@Serializable
+data class PushConfig(
+    val key: String? = null,
+)
+
 /** `usage:summary`. */
 @Serializable
 data class Summary(
@@ -154,6 +161,16 @@ interface ChatBackend {
 
     /** Deletes the whole conversation, for both and for good. */
     suspend fun clearMessages()
+
+    /** The server's public key for notifications, null if it has none. */
+    fun pushKey(): Flow<String?>
+
+    suspend fun pushSubscribe(address: Address)
+
+    suspend fun pushUnsubscribe(endpoint: String)
+
+    /** How many messages wait for me, at most 99. */
+    fun unread(): Flow<Double>
 
     /** The same rating again removes it. */
     suspend fun rate(

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The two bubbles of the logo, in one colour: the status bar only keeps the shape. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="46"
+    android:viewportHeight="46">
+    <group android:translateX="-2" android:translateY="2">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M10.8,28.3A13,13 0,1 1,19 29.9L10,35z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillAlpha="0.7"
+            android:pathData="M39.2,31.3A13,13 0,1 0,31 32.9L40,38z" />
+    </group>
+</vector>

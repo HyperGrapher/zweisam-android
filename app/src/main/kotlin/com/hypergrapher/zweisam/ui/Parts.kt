@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -109,12 +110,19 @@ fun ListRow(
     title: String,
     text: String? = null,
     onClick: (() -> Unit)? = null,
+    /** For a row that is a switch, where it stands. */
+    switched: Boolean? = null,
     end: @Composable RowScope.() -> Unit = {},
 ) = Row(
     Modifier
         .fillMaxWidth()
-        .then(if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick))
-        .heightIn(min = 56.dp)
+        .then(
+            when {
+                onClick == null -> Modifier
+                switched == null -> Modifier.clickable(role = Role.Button, onClick = onClick)
+                else -> Modifier.toggleable(switched, role = Role.Switch) { onClick() }
+            },
+        ).heightIn(min = 56.dp)
         .padding(horizontal = 14.dp, vertical = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(10.dp),

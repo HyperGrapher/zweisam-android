@@ -9,6 +9,7 @@ import com.hypergrapher.zweisam.backend.Progress
 import com.hypergrapher.zweisam.backend.Score
 import com.hypergrapher.zweisam.backend.Summary
 import com.hypergrapher.zweisam.backend.Translation
+import com.hypergrapher.zweisam.notify.Address
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,6 +62,23 @@ class FakeChat(
     override suspend fun uploadAvatar(image: ByteArray) = Unit
 
     override suspend fun removeAvatar() = Unit
+
+    var key: String? = null
+    val subscribed = mutableListOf<Address>()
+    val unsubscribed = mutableListOf<String>()
+    val unreadCount = MutableStateFlow(1.0)
+
+    override fun pushKey(): Flow<String?> = flowOf(key)
+
+    override suspend fun pushSubscribe(address: Address) {
+        subscribed += address
+    }
+
+    override suspend fun pushUnsubscribe(endpoint: String) {
+        unsubscribed += endpoint
+    }
+
+    override fun unread(): Flow<Double> = unreadCount
 
     override suspend fun clearMessages() = Unit
 

@@ -1,5 +1,7 @@
 package com.hypergrapher.zweisam.settings
 
+import android.content.Intent
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -53,6 +55,8 @@ internal fun Others(
     me: Person,
     /** Messages that signing out would lose. */
     unsent: Boolean,
+    notify: Notify?,
+    onNotify: (Boolean) -> Unit,
     onSignOut: () -> Unit,
 ) {
     val t = LocalCopy.current
@@ -120,7 +124,15 @@ internal fun Others(
                         testSpeed = voice::testSpeed,
                         signOut = { if (unsent) asking = true else onSignOut() },
                         clearChats = { clearing = true },
+                        notify = onNotify,
+                        phoneSettings = {
+                            context.startActivity(
+                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+                            )
+                        },
                     ),
+                    notify,
                 )
             }
         }

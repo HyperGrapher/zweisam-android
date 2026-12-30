@@ -1,7 +1,9 @@
 package com.hypergrapher.zweisam
 
 import android.Manifest
+import android.app.NotificationManager
 import android.content.ClipboardManager
+import android.content.Intent
 import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -10,10 +12,14 @@ import android.os.Debug
 import android.os.ParcelFileDescriptor.AutoCloseInputStream
 import android.util.Log
 import android.view.ViewGroup
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -24,6 +30,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.swipeDown
 import androidx.core.graphics.createBitmap
 import androidx.exifinterface.media.ExifInterface
@@ -34,6 +41,7 @@ import com.hypergrapher.zweisam.asr.Lang
 import com.hypergrapher.zweisam.asr.MAX_RECORDING_SECONDS
 import com.hypergrapher.zweisam.asr.ModelState
 import com.hypergrapher.zweisam.asr.SAMPLE_RATE
+import com.hypergrapher.zweisam.notify.Notifications
 import com.hypergrapher.zweisam.settings.Crop
 import com.hypergrapher.zweisam.settings.readPicture
 import com.hypergrapher.zweisam.settings.toJpeg
@@ -47,6 +55,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.unifiedpush.android.connector.UnifiedPush
+import org.unifiedpush.android.connector.keys.DefaultKeyManager
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
@@ -138,6 +148,31 @@ class AndroidEightTest {
         assertTrue("$most MB", most < MOST_MB)
     }
 
+    /** What the push library and the status bar need from Android 8. */
+    @Test
+    fun hasItsPushServiceMakesKeysTheServerTakesAndShowsTheNotification() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val push = Intent("org.unifiedpush.android.connector.PUSH_EVENT").setPackage(context.packageName)
+        assertEquals(1, context.packageManager.queryIntentServices(push, 0).size)
+
+        // The library makes keys when it signs up. This signs up with a made-up server key.
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            UnifiedPush.saveDistributor(context, context.packageName)
+            UnifiedPush.register(context, "test", vapid = "B" + "A".repeat(86))
+            val set = DefaultKeyManager(context).getPublicKeySet("test")!!
+            // The patterns of `convex/push.ts`.
+            assertTrue(Regex("^[\\w-]{87}=?$").matches(set.pubKey))
+            assertTrue(Regex("^[\\w-]{22}(==)?$").matches(set.auth))
+            UnifiedPush.unregister(context, "test")
+        }
+
+        val notifications = Notifications(context)
+        notifications.show(Lang.Turkish, "Yeni mesaj", 2)
+        val manager = context.getSystemService(NotificationManager::class.java)
+        rule.waitUntil(10_000) { manager.activeNotifications.size == 1 }
+        notifications.cancel()
+    }
+
     /** A photo of 12 megapixels, held in each of the four ways, and then a word for the list. */
     @Test
     fun turnsBigPhotosTheRightWayUpAndAddsAName() {
@@ -175,12 +210,20 @@ class AndroidEightTest {
         rule.onNodeWithContentDescription(t.turkish).performTextInput("aşkım")
         rule.onNodeWithContentDescription(t.german).performTextInput("mein Schatz")
         // With the keyboard up, the button has to be within reach.
+        rule.waitForIdle()
         rule
             .onNodeWithText(t.save)
             .performScrollTo()
             .assertIsDisplayed()
-            .performClick()
-        rule.waitUntil(30_000) { chat.words.value.isNotEmpty() }
+            .assertIsEnabled()
+            // Not by a touch at a place: the sheet may still be moving with the keyboard.
+            .performSemanticsAction(SemanticsActions.OnClick)
+        try {
+            rule.waitUntil(30_000) { chat.words.value.isNotEmpty() }
+        } catch (e: ComposeTimeoutException) {
+            // What is on the screen says why.
+            throw AssertionError(rule.onAllNodes(isRoot()).printToString(), e)
+        }
         assertEquals(
             "aşkım",
             chat.words.value

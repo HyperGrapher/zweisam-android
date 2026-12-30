@@ -1,5 +1,6 @@
 package com.hypergrapher.zweisam
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -27,6 +28,9 @@ import com.hypergrapher.zweisam.chat.ChatViewModel
 import com.hypergrapher.zweisam.chat.rememberClick
 import com.hypergrapher.zweisam.crash.CrashScreen
 import com.hypergrapher.zweisam.dock.DockViewModel
+import com.hypergrapher.zweisam.notify.NotifyAsk
+import com.hypergrapher.zweisam.notify.OPEN_CHAT
+import com.hypergrapher.zweisam.notify.rememberNotifying
 import com.hypergrapher.zweisam.settings.Others
 import com.hypergrapher.zweisam.settings.SettingsViewModel
 import com.hypergrapher.zweisam.signin.SignInPage
@@ -36,6 +40,7 @@ import com.hypergrapher.zweisam.store.SignedIn
 import com.hypergrapher.zweisam.store.toRow
 import com.hypergrapher.zweisam.ui.ZweisamTheme
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -57,6 +62,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val container = (application as App).container
         setContent { Pages(container) }
+    }
+
+    /** A tap on the notification while the app is open somewhere else. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra(OPEN_CHAT, false)) (application as App).container.openChat.trySend(Unit)
     }
 }
 
@@ -157,9 +168,36 @@ private fun Conversation(
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { voice.shown(false) }
 
     var at by rememberSaveable { mutableStateOf(At.Chat) }
+    LaunchedEffect(container) {
+        // So that the phone's settings have it before the first message.
+        container.notifications.channel(now.person.lang)
+        for (tap in container.openChat) at = At.Chat
+    }
+    // While the conversation is on screen, a new message needs no notification.
+    LaunchedEffect(at, lifecycle) {
+        if (at != At.Chat) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            try {
+                container.chatOnScreen = true
+                container.notifications.cancel()
+                awaitCancellation()
+            } finally {
+                container.chatOnScreen = false
+            }
+        }
+    }
+    val notifying = rememberNotifying(container.push, container.pushStore, container.notifications)
     when (at) {
         At.Chat -> {
             ChatPage(chat, writing, voice, now.person) { at = At.Settings }
+            // After the first message, in a calm moment.
+            val started =
+                chat.state
+                    .collectAsStateWithLifecycle()
+                    .value
+                    ?.messages
+                    ?.isNotEmpty() == true
+            if (started && notifying.ask) NotifyAsk(notifying.answer)
         }
 
         At.Settings, At.Names -> {
@@ -168,7 +206,17 @@ private fun Conversation(
                     .collectAsStateWithLifecycle()
                     .value
                     ?.unsent == true
-            Others(at, { at = it }, settings, voice, now.person, unsent, container::signOut)
+            Others(
+                at,
+                { at = it },
+                settings,
+                voice,
+                now.person,
+                unsent,
+                notifying.row,
+                notifying.switch,
+                container::signOut,
+            )
         }
     }
 }

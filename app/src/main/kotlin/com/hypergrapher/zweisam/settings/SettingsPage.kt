@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -37,8 +39,18 @@ import com.hypergrapher.zweisam.ui.Page
 import com.hypergrapher.zweisam.ui.ProgressBar
 import com.hypergrapher.zweisam.ui.Rows
 import com.hypergrapher.zweisam.ui.SwitchOfTwo
+import com.hypergrapher.zweisam.ui.WarnNote
 import com.hypergrapher.zweisam.ui.Zweisam
 import java.util.Locale
+
+/** The row for notifications. */
+data class Notify(
+    val on: Boolean,
+    /** Off in the phone's settings. */
+    val blocked: Boolean = false,
+    /** Signing up didn't work. */
+    val failed: Boolean = false,
+)
 
 /** What the settings page can ask for. */
 class SettingsEvents(
@@ -50,6 +62,8 @@ class SettingsEvents(
     val testSpeed: () -> Unit = {},
     val signOut: () -> Unit = {},
     val clearChats: () -> Unit = {},
+    val notify: (Boolean) -> Unit = {},
+    val phoneSettings: () -> Unit = {},
 )
 
 @Composable
@@ -59,6 +73,8 @@ fun SettingsPage(
     speed: SpeedRow,
     version: String,
     events: SettingsEvents,
+    /** Null while the server has no notifications. */
+    notify: Notify? = null,
 ) {
     val t = LocalCopy.current
     Page(t.settings, events.back) {
@@ -87,40 +103,72 @@ fun SettingsPage(
             }
         }
         Rows(
-            {
-                ListRow(t.names, onClick = events.names) {
-                    state.phrases?.takeIf { it.isNotEmpty() }?.let {
-                        Text("${it.size}", color = Zweisam.colors.mutedForeground, style = Zweisam.type.small)
+            *listOfNotNull<@Composable () -> Unit>(
+                {
+                    ListRow(t.names, onClick = events.names) {
+                        state.phrases?.takeIf { it.isNotEmpty() }?.let {
+                            Text("${it.size}", color = Zweisam.colors.mutedForeground, style = Zweisam.type.small)
+                        }
+                        DecorativeIcon(Icons.Next, 20.dp, Zweisam.colors.mutedForeground)
                     }
-                    DecorativeIcon(Icons.Next, 20.dp, Zweisam.colors.mutedForeground)
-                }
-            },
-            {
-                val text =
-                    when (speed) {
-                        SpeedRow.Testing -> t.testing
-                        SpeedRow.Missing -> t.speechMissing
-                        is SpeedRow.Idle -> speed.seconds?.let { t.speed(seconds(it, me)) }
+                },
+                notify?.let { now -> { NotifyRow(now, events) } },
+                {
+                    val text =
+                        when (speed) {
+                            SpeedRow.Testing -> t.testing
+                            SpeedRow.Missing -> t.speechMissing
+                            is SpeedRow.Idle -> speed.seconds?.let { t.speed(seconds(it, me)) }
+                        }
+                    ListRow(t.speech, text, events.testSpeed.takeIf { speed != SpeedRow.Testing }) {
+                        Text(
+                            t.speedTest,
+                            color = Zweisam.colors.primary,
+                            style = Zweisam.type.small.copy(fontWeight = FontWeight.Bold),
+                        )
                     }
-                ListRow(t.speech, text, events.testSpeed.takeIf { speed != SpeedRow.Testing }) {
-                    Text(
-                        t.speedTest,
-                        color = Zweisam.colors.primary,
-                        style = Zweisam.type.small.copy(fontWeight = FontWeight.Bold),
-                    )
-                }
-            },
-            {
-                ListRow(t.version) {
-                    Text(version, color = Zweisam.colors.mutedForeground, style = Zweisam.type.small)
-                }
-            },
+                },
+                {
+                    ListRow(t.version) {
+                        Text(version, color = Zweisam.colors.mutedForeground, style = Zweisam.type.small)
+                    }
+                },
+            ).toTypedArray(),
         )
+        if (notify?.blocked == true) {
+            WarnNote(t.notifyBlocked)
+            OutlineButton(t.openSettings, events.phoneSettings, Modifier.fillMaxWidth())
+        } else if (notify?.failed == true) {
+            WarnNote(t.notifyFailed)
+        }
         OutlineButton(t.signOut, events.signOut, Modifier.fillMaxWidth(), Icons.SignOut)
         // The server only lets Burak.
         if (me == Person.Burak) {
             GhostButton(t.clearChats, events.clearChats, Modifier.fillMaxWidth(), destructive = true)
         }
+    }
+}
+
+@Composable
+private fun NotifyRow(
+    notify: Notify,
+    events: SettingsEvents,
+) {
+    // Blocked, a tap leads to where it can be changed.
+    val tap = { if (notify.blocked) events.phoneSettings() else events.notify(!notify.on) }
+    ListRow(LocalCopy.current.notify, onClick = tap, switched = notify.on) {
+        Switch(
+            notify.on,
+            onCheckedChange = null,
+            colors =
+                SwitchDefaults.colors(
+                    checkedThumbColor = Zweisam.colors.onPrimary,
+                    checkedTrackColor = Zweisam.colors.primary,
+                    uncheckedThumbColor = Zweisam.colors.mutedForeground,
+                    uncheckedTrackColor = Zweisam.colors.muted,
+                    uncheckedBorderColor = Zweisam.colors.border,
+                ),
+        )
     }
 }
 

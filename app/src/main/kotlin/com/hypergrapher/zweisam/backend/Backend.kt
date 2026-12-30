@@ -1,6 +1,7 @@
 package com.hypergrapher.zweisam.backend
 
 import android.content.Context
+import com.hypergrapher.zweisam.notify.Address
 import com.hypergrapher.zweisam.store.SessionStore
 import dev.convex.android.AuthState
 import dev.convex.android.ConvexClientWithAuth
@@ -145,6 +146,22 @@ class Backend(
             val more = client.mutation<Boolean>("messages:clear", emptyMap<String, Any>())
         } while (more)
     }
+
+    override fun pushKey(): Flow<String?> =
+        known { client.subscribe<PushConfig>("push:config") }.map { it.key }.distinctUntilChanged()
+
+    override suspend fun pushSubscribe(address: Address) {
+        client.mutation<String?>(
+            "push:subscribe",
+            mapOf("endpoint" to address.endpoint, "p256dh" to address.p256dh, "auth" to address.auth),
+        )
+    }
+
+    override suspend fun pushUnsubscribe(endpoint: String) {
+        client.mutation<String?>("push:unsubscribe", mapOf("endpoint" to endpoint))
+    }
+
+    override fun unread(): Flow<Double> = known { client.subscribe<Double>("messages:unread") }
 
     override suspend fun rate(
         id: String,
