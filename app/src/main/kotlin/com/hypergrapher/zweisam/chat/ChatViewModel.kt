@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hypergrapher.zweisam.Person
 import com.hypergrapher.zweisam.backend.ChatBackend
+import com.hypergrapher.zweisam.backend.MessagesPage
 import com.hypergrapher.zweisam.store.MessageRow
 import com.hypergrapher.zweisam.store.MessageStore
 import kotlinx.coroutines.CoroutineDispatcher
@@ -12,9 +13,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -71,6 +75,14 @@ class ChatViewModel(
 
     private val marked = mutableSetOf<String>()
 
+    private val arrivals = MutableSharedFlow<String>(extraBufferCapacity = 8)
+
+    /** Who wrote, each time the backend sends messages newer than all before. The first answer counts as known. */
+    val arrived: SharedFlow<String> = arrivals.asSharedFlow()
+
+    /** The time of the newest message the backend has sent. Null before its first answer. */
+    private var newest: Double? = null
+
     private val connected = backend.flatMapLatest { it?.connected ?: flowOf(false) }
 
     /** At once without a network, and after a while if Convex can't be reached. */
@@ -116,6 +128,7 @@ class ChatViewModel(
                         flow { backend.newest(asked).collect { emit(asked to it) } }
                     }
                 }.collect { (asked, page) ->
+                    note(page)
                     withContext(io) { store.keep(owner, page, asked) }
                     answer.value = asked to page.isDone
                 }
@@ -125,6 +138,18 @@ class ChatViewModel(
                 withContext(io) { store.keep(owner, it) }
             }
         }
+    }
+
+    private fun note(page: MessagesPage) {
+        val before = newest
+        if (before != null) {
+            page.page
+                .filter { it._creationTime > before }
+                .map { it.author }
+                .distinct()
+                .forEach { arrivals.tryEmit(it) }
+        }
+        newest = maxOf(before ?: 0.0, page.page.firstOrNull()?._creationTime ?: 0.0)
     }
 
     /** The oldest one shown comes near: 30 more, once the ones before have arrived. */

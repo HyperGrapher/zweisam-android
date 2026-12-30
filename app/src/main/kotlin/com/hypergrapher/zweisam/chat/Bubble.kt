@@ -1,5 +1,7 @@
 package com.hypergrapher.zweisam.chat
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -74,6 +76,7 @@ private val PADDING = 14.dp
 private val FACE = 32.dp
 private val INSET = 10.dp
 private val BESIDE = 40.dp
+private const val FADE_MS = 900
 
 /** One thing the menu offers, also to a screen reader. */
 class MenuEntry(
@@ -98,6 +101,8 @@ fun Bubble(
     maxWidth: Dp,
     waiting: Boolean,
     picked: Boolean,
+    /** It came in and was unread. */
+    highlighted: Boolean,
     open: Boolean,
     actions: List<MenuEntry>,
     onToggle: (grows: Int) -> Unit,
@@ -127,6 +132,7 @@ fun Bubble(
         }
     val ink = if (mine && !waiting) colors.onDeep else colors.foreground
     var height by remember { mutableIntStateOf(0) }
+    val light by animateFloatAsState(if (highlighted) 1f else 0f, tween(FADE_MS))
     val haptic = LocalHapticFeedback.current
     val tall = with(LocalDensity.current) { TALL.toPx() }
     val pick by rememberUpdatedState { at: Offset?, long: Boolean ->
@@ -147,6 +153,7 @@ fun Bubble(
                 .onSizeChanged { height = it.height }
                 .drawWithContent {
                     drawContent()
+                    if (light > 0f) ring(colors.primary, corners, light)
                     if (picked) outline(colors.primary, corners)
                 }.background(background, shape)
                 .drawBehind { if (waiting) dashes(colors.primary, corners) }
@@ -165,6 +172,7 @@ fun Bubble(
                             }
                         }
                     if (waiting) stateDescription = t.waiting
+                    if (highlighted) stateDescription = t.newMessage
                 }.padding(start = PADDING, end = PADDING, top = 10.dp, bottom = 9.dp),
         ) {
             val big = Zweisam.type.body.copy(fontSize = 16.5.sp, lineHeight = 22.8.sp)
@@ -311,6 +319,16 @@ private fun DrawScope.around(
             ),
         )
     }
+}
+
+/** A ring and a soft light in a bubble that was unread. Inside, so bubbles close together stay apart. */
+private fun DrawScope.ring(
+    color: Color,
+    corners: Corners,
+    strength: Float,
+) {
+    drawPath(around(corners, -4.dp.toPx()), color.copy(alpha = 0.22f * strength), style = Stroke(4.dp.toPx()))
+    drawPath(around(corners, -1.dp.toPx()), color.copy(alpha = strength), style = Stroke(2.dp.toPx()))
 }
 
 private fun DrawScope.outline(

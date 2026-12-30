@@ -89,6 +89,11 @@ class ScreenshotTest {
 
     @Test fun chatOffline() = shoot("chat-offline") { Chat(ChatState(TALK.take(2), offline = true)) }
 
+    @Test fun chatUnread() =
+        shoot("chat-unread") {
+            Chat(ChatState(TALK.map { if (it.author == "susi") it.copy(readAt = null) else it }, live = true))
+        }
+
     @Test fun chatLoading() = shoot("chat-loading") { Chat(ChatState(loading = true)) }
 
     @Test fun chatEmpty() = shoot("chat-empty") { Chat(ChatState(live = true)) }

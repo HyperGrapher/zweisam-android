@@ -2,10 +2,13 @@ package com.hypergrapher.zweisam.chat
 
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateSetOf
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -110,6 +113,23 @@ class MessageListTest {
         rule.onNodeWithText(t.newMessage).performClick()
         rule.waitForIdle()
         text(41).assertIsDisplayed()
+    }
+
+    @Test
+    fun `unread messages are highlighted, and fade one after the other, the oldest first`() {
+        val update = show(talk(10))
+        val lit = hasStateDescription(t.newMessage)
+        rule.onAllNodes(lit).assertCountEquals(0)
+        rule.mainClock.autoAdvance = false
+        update(talk(12, unread = 2))
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(1000)
+        rule.onAllNodes(lit).assertCountEquals(2)
+        // Five seconds after they came into view, the older one has faded.
+        rule.mainClock.advanceTimeBy(HIGHLIGHT_MS - 1000 + STAGGER_MS / 2)
+        rule.onNode(lit).assertTextContains("Mesaj 12")
+        rule.mainClock.advanceTimeBy(STAGGER_MS)
+        rule.onAllNodes(lit).assertCountEquals(0)
     }
 
     @Test

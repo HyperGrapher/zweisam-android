@@ -7,7 +7,7 @@ Update this in every milestone PR: the date, the PR, anything done differently f
 | A0 Foundation and speed check | done, `v0.1.1` | [2](https://github.com/HyperGrapher/zweisam-android/pull/2) | 30 December 2026. 1.4 s instead of 5 s, so Burak decided to go on |
 | Web changes | live | | 30 December 2026 |
 | A1 Look and sign-in | done | [3](https://github.com/HyperGrapher/zweisam-android/pull/3) | 30 December 2026 |
-| A2 Conversation | built, waiting for the phone test | [4](https://github.com/HyperGrapher/zweisam-android/pull/4) | 30 December 2026 |
+| A2 Conversation | phone test passed, click and rings added after it | [4](https://github.com/HyperGrapher/zweisam-android/pull/4) | 30 December 2026 |
 | A3 Write, translate, send | not started | | |
 | A4 Voice | not started | | |
 | A5 Names, settings, photo | not started | | |
@@ -59,6 +59,9 @@ Measured on 30 December 2026 with Android 8.0.0. The best setup is 4 threads on 
   - My own bubbles are a deeper turquoise (tulip red for Susi) with light text. The bright one glares when a long message fills the dark screen.
   - The header has the other one's picture instead of the logo, and my own messages have no picture beside them, so the text gets the width. A long press on the header's picture opens the speed page.
   - Messages of one run sit close together, the other language is in a field of its own, the day is a small label that also floats while scrolling, a button leads back to the end, a rating shows as a small sign on the bubble, and both colours glow faintly behind the list.
+- Added after Burak's phone test on 30 December 2026. The web app has neither:
+  - A short click when a message from the other one arrives while the app is in front. It goes by the notification volume. A closed app stays quiet until A6.
+  - Unread messages from the other one have a ring. 5 seconds after they are on screen the rings fade, one after the other, the oldest first.
 - No dock, as in A1. The mockups show it, A3 builds it.
 - A waiting bubble is drawn and in the screenshots, but nothing waits yet: the outbox is A3.
 - Days are "Pazartesi, 28 Aralık" as this plan says. The web app writes "28 Aralık Pazartesi".
@@ -69,5 +72,5 @@ Measured on 30 December 2026 with Android 8.0.0. The best setup is 4 threads on 
 
 ## Open for Burak
 
-- The phone test of A2.
+- A short phone test of the click and the rings.
 - After an hour in the pocket, a new message should show within 3 seconds. If it takes longer, the app has to make a new Convex client when it comes back, see `a2-conversation.md`.

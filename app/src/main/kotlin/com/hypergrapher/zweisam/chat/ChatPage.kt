@@ -34,7 +34,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.hypergrapher.zweisam.Person
 import com.hypergrapher.zweisam.ui.Avatar
 import com.hypergrapher.zweisam.ui.Header
@@ -56,6 +59,14 @@ fun ChatPage(
     onLogoHeld: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val click = rememberClick()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(viewModel, me, lifecycle) {
+        // Only while the app is in front.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            viewModel.arrived.collect { author -> if (author != me.id) click() }
+        }
+    }
     ChatScreen(
         state,
         me,

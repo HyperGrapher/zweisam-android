@@ -72,6 +72,7 @@ import com.hypergrapher.zweisam.ui.Toast
 import com.hypergrapher.zweisam.ui.Zweisam
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -83,12 +84,21 @@ private const val FAR = 6
 private const val COPIED_MS = 2000L
 private const val APPEAR_MS = 320
 
+/** How long an unread message stays highlighted, once it is on screen. */
+const val HIGHLIGHT_MS = 5000L
+
+/** The pause between two highlights that fade. */
+const val STAGGER_MS = 600L
+
 /** What the list remembers between two answers. Nothing on screen depends on it. */
 private class Place {
     /** Until the backend has answered, or the person moves the list. */
     var placing = true
     var known = emptySet<String>()
     var newest: String? = null
+
+    /** What has been highlighted already, so it doesn't light up again. */
+    val lit = mutableSetOf<String>()
 }
 
 /** Which message has its menu open, and where the finger was. */
@@ -124,6 +134,7 @@ fun MessageList(
     var picked by remember { mutableStateOf<Picked?>(null) }
     var copies by remember { mutableIntStateOf(0) }
     var announced by remember { mutableStateOf("") }
+    val highlighted = remember { mutableStateSetOf<String>() }
     val fresh = remember { mutableStateSetOf<String>() }
     val density = LocalDensity.current
     val gap = with(density) { 14.dp.roundToPx() }
@@ -178,21 +189,49 @@ fun MessageList(
             .collect { near -> if (near) older() }
     }
 
-    // Read is what is on screen while somebody looks, and only once the list has found its place.
+    /** The keys of the messages that can be seen, without those that only peek over an edge. */
+    fun onScreen(): List<Any> {
+        val info = list.layoutInfo
+        return info.visibleItemsInfo
+            .filter {
+                it.offset + it.size > info.viewportStartOffset + inset &&
+                    it.offset < info.viewportEndOffset - inset
+            }.map { it.key }
+    }
+
+    // What came in and wasn't read is highlighted.
+    LaunchedEffect(unread) {
+        unread.forEach { if (place.lit.add(it.clientId)) highlighted += it.clientId }
+    }
+
+    // A while after somebody could see them they fade, one after the other, the oldest first.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(placed) {
+        if (!placed) return@LaunchedEffect
+        // Away from the app, the time starts again.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            fun seen() = onScreen().filter { it in highlighted }
+            while (true) {
+                snapshotFlow { seen().isNotEmpty() }.first { it }
+                // Newest first on screen, so from the end.
+                val batch = seen().asReversed()
+                delay(HIGHLIGHT_MS)
+                for (key in batch) {
+                    highlighted.remove(key)
+                    delay(STAGGER_MS)
+                }
+            }
+        }
+    }
+
+    // Read is what is on screen while somebody looks, and only once the list has found its place.
     val read by rememberUpdatedState(onRead)
     LaunchedEffect(unread, placed, state.live) {
         if (!placed || !state.live || unread.isEmpty()) return@LaunchedEffect
         val ids = unread.associate { it.clientId to it.id }
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            snapshotFlow {
-                val info = list.layoutInfo
-                info.visibleItemsInfo
-                    .filter {
-                        it.offset + it.size > info.viewportStartOffset + inset &&
-                            it.offset < info.viewportEndOffset - inset
-                    }.mapNotNull { ids[it.key] }
-            }.distinctUntilChanged()
+            snapshotFlow { onScreen().mapNotNull { ids[it] } }
+                .distinctUntilChanged()
                 .collect { if (it.isNotEmpty()) read(it) }
         }
     }
@@ -266,6 +305,7 @@ fun MessageList(
                         maxWidth = bubble,
                         waiting = key in waiting,
                         picked = picked?.key == key,
+                        highlighted = key in highlighted,
                         open = key in opened,
                         actions = groups.flatten().map { MenuEntry(it.name, it.choose) },
                         onToggle = { grows ->
