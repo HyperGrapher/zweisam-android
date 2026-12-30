@@ -8,8 +8,8 @@ Update this in every milestone PR: the date, the PR, anything done differently f
 | Web changes | live | | 30 December 2026 |
 | A1 Look and sign-in | done | [3](https://github.com/HyperGrapher/zweisam-android/pull/3) | 30 December 2026 |
 | A2 Conversation | phone test passed, click and rings added after it | [4](https://github.com/HyperGrapher/zweisam-android/pull/4) | 30 December 2026 |
-| A3 Write, translate, send | waiting for the phone test | [5](https://github.com/HyperGrapher/zweisam-android/pull/5) | 30 December 2026 |
-| A4 Voice | not started | | |
+| A3 Write, translate, send | merged | [5](https://github.com/HyperGrapher/zweisam-android/pull/5) | 30 December 2026 |
+| A4 Voice | waiting for the phone test | | 30 December 2026 |
 | A5 Names, settings, photo | not started | | |
 | A6 Notifications | not started | | |
 | A7 Android extras | optional | | |
@@ -25,6 +25,16 @@ Seconds for 10 seconds of speech, with the same clip. The first line is "Hız te
 | Android, fast cores: 1 / 2 / 4 threads | 2.7 / 1.9 / **1.4** |
 
 Measured on 30 December 2026 with Android 8.0.0. The best setup is 4 threads on the fast cores, about 3.5 times as fast as the web app. The clip was written without a mistake. 10 seconds of Burak's own voice were written 1.1 seconds after the end.
+
+## Waiting times on the S7 Edge
+
+From the tap on "Bitir" until the text is there, with A4. Burak fills this in.
+
+| Spoken | Seconds of waiting |
+|---|---|
+| 10 seconds | |
+| 3 minutes | |
+| With music in the room | |
 
 ## Differences from the plan
 
@@ -84,8 +94,18 @@ Measured on 30 December 2026 with Android 8.0.0. The best setup is 4 threads on 
 - An unsent message is a normal bubble. It turns into a waiting one only without a connection or after the server refused it, as in the web app.
 - The Android 8 test writes, translates and sends with a stand-in. The real `translate:run` and `messages:send` were never called from the app.
 
+**A4**
+
+- **A voice orb instead of bars**, asked for by Burak on 30 December 2026: while it listens, a shader draws liquid light in both colours that ripples with the voice. `app/src/main/res/raw/voice.frag` is the same file as the web app's `src/features/speech/voice.frag`: change both. The bars stay until the first picture is drawn, where the phone can't draw it, and with animations turned off. The screenshots show the bars.
+- Also improved: the microphone has a soft ring and sits beside the field.
+- The speed page is gone, with the long press that opened it. The speed test runs once by itself, after the model is there and while the app is on the screen. A recording stops it.
+- A recording that was found is written down with one slow core. If the app closes during that too, it is not offered again.
+- The back button leaves the speech panels and the download, which goes on. While it listens or writes, it does nothing.
+- "Ayarları aç" shows once the system no longer asks for the microphone.
+- Not tried: a real voice, the orb's speed on the S7 Edge, a phone call during a recording.
+
 ## Open for Burak
 
-- The A3 phone test in its pull request.
+- The A4 phone test in its pull request, and the waiting times above.
 - A short phone test of the click and the rings.
 - After an hour in the pocket, a new message should show within 3 seconds. If it takes longer, the app has to make a new Convex client when it comes back, see `a2-conversation.md`.

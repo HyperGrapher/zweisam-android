@@ -3,6 +3,7 @@ package com.hypergrapher.zweisam
 import com.hypergrapher.zweisam.backend.Avatars
 import com.hypergrapher.zweisam.backend.ChatBackend
 import com.hypergrapher.zweisam.backend.MessagesPage
+import com.hypergrapher.zweisam.backend.Phrase
 import com.hypergrapher.zweisam.backend.Progress
 import com.hypergrapher.zweisam.backend.Translation
 import kotlinx.coroutines.CompletableDeferred
@@ -22,6 +23,8 @@ open class FakeBackend : ChatBackend {
     override fun avatars(): Flow<Avatars> = flowOf(Avatars())
 
     override fun engine(): Flow<String> = emptyFlow()
+
+    override fun phrases(): Flow<List<Phrase>> = emptyFlow()
 
     val engines = mutableListOf<String>()
 

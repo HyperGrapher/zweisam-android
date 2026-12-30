@@ -4,7 +4,6 @@ import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.Crossfade
@@ -24,16 +23,20 @@ import com.hypergrapher.zweisam.crash.CrashScreen
 import com.hypergrapher.zweisam.dock.DockViewModel
 import com.hypergrapher.zweisam.signin.SignInPage
 import com.hypergrapher.zweisam.signin.SignInViewModel
-import com.hypergrapher.zweisam.speech.SpeedPage
-import com.hypergrapher.zweisam.speech.SpeedViewModel
+import com.hypergrapher.zweisam.speech.VoiceViewModel
+import com.hypergrapher.zweisam.store.SignedIn
 import com.hypergrapher.zweisam.store.toRow
 import com.hypergrapher.zweisam.ui.ZweisamTheme
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import java.util.Locale
 
 private const val FADE_MS = 220
 
-private enum class Page { Crash, Speed, SignIn, Chat }
+private enum class Page { Crash, SignIn, Chat }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,11 +53,9 @@ class MainActivity : ComponentActivity() {
 private fun Pages(container: AppContainer) {
     val signedIn by container.sessions.signedIn.collectAsStateWithLifecycle()
     var crash by rememberSaveable { mutableStateOf(container.crashReport.read()) }
-    var speed by rememberSaveable { mutableStateOf(false) }
     val page =
         when {
             crash != null -> Page.Crash
-            speed -> Page.Speed
             signedIn == null -> Page.SignIn
             else -> Page.Chat
         }
@@ -62,8 +63,6 @@ private fun Pages(container: AppContainer) {
     val phone = LocalConfiguration.current.locales[0]
     val person = signedIn?.person ?: lookFor(phone)
     ZweisamTheme(signedIn?.person?.lang ?: langFor(phone), person) {
-        // The speed page is Burak's, only until A4.
-        val openSpeed = { speed = true }
         Crossfade(page, animationSpec = tween(FADE_MS)) { shown ->
             when (shown) {
                 Page.Crash -> {
@@ -76,51 +75,61 @@ private fun Pages(container: AppContainer) {
                     )
                 }
 
-                Page.Speed -> {
-                    BackHandler { speed = false }
-                    SpeedPage(
-                        viewModel {
-                            with(container) {
-                                SpeedViewModel(if (webUrl.isEmpty()) null else models, engine, recorder)
-                            }
-                        },
-                        onBack = { speed = false },
-                    )
-                }
-
                 Page.SignIn -> {
                     SignInPage(
                         viewModel { SignInViewModel(container.web::signIn, container.sessions::signIn) },
                         container.addressMissing,
-                        openSpeed,
                     )
                 }
 
                 Page.Chat -> {
                     // Signing out keeps this page for the fade, so it may be without anybody.
-                    signedIn?.let { now ->
-                        // One for each signing in: the next one starts empty.
-                        val chat =
-                            viewModel(key = "chat-${System.identityHashCode(now)}") {
-                                ChatViewModel(
-                                    container.messages,
-                                    container.chat,
-                                    container.online,
-                                    unsent =
-                                        container.outbox.unsent.map { rows -> rows.map { it.toRow(now.person) } },
-                                    stuck = container.outbox.stuck,
-                                )
-                            }
-                        val writing =
-                            viewModel(key = "dock-${System.identityHashCode(now)}") {
-                                with(container) { DockViewModel(drafts, outbox, this.chat, online) }
-                            }
-                        ChatPage(chat, writing, now.person, container::signOut, openSpeed)
-                    }
+                    signedIn?.let { now -> Conversation(container, now) }
                 }
             }
         }
     }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@Composable
+private fun Conversation(
+    container: AppContainer,
+    now: SignedIn,
+) {
+    // One of each for each signing in: the next one starts empty.
+    val key = System.identityHashCode(now)
+    val chat =
+        viewModel(key = "chat-$key") {
+            ChatViewModel(
+                container.messages,
+                container.chat,
+                container.online,
+                unsent = container.outbox.unsent.map { rows -> rows.map { it.toRow(now.person) } },
+                stuck = container.outbox.stuck,
+            )
+        }
+    val writing =
+        viewModel(key = "dock-$key") {
+            with(container) { DockViewModel(drafts, outbox, this.chat, online) }
+        }
+    val voice =
+        viewModel(key = "voice-$key") {
+            val lang = now.person.lang
+            VoiceViewModel(
+                container.models(lang),
+                container.engine,
+                container.recorder,
+                container.speechSettings,
+                lang,
+                container.chat.filterNotNull().flatMapLatest { it.phrases() }.map { phrases ->
+                    phrases.map { if (lang == Lang.Turkish) it.tr else it.de }
+                },
+                signedOut = { container.sessions.signedIn.first { it !== now } },
+                heard = writing::heard,
+            )
+        }
+    ChatPage(chat, writing, voice, now.person, container::signOut)
 }
 
 /** The same as in the web app: German for German, otherwise Turkish. Turquoise for Turkish, otherwise tulip red. */

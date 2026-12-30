@@ -3,10 +3,11 @@ package com.hypergrapher.zweisam
 import android.Manifest
 import android.content.ClipboardManager
 import android.content.pm.PackageManager.PERMISSION_GRANTED
+import android.graphics.Color
+import android.os.Debug
 import android.os.ParcelFileDescriptor.AutoCloseInputStream
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.SemanticsMatcher
+import android.util.Log
+import android.view.ViewGroup
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
@@ -24,7 +25,10 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hypergrapher.zweisam.asr.ASR_VERSION
 import com.hypergrapher.zweisam.asr.Lang
+import com.hypergrapher.zweisam.asr.MAX_RECORDING_SECONDS
 import com.hypergrapher.zweisam.asr.ModelState
+import com.hypergrapher.zweisam.asr.SAMPLE_RATE
+import com.hypergrapher.zweisam.speech.OrbView
 import com.hypergrapher.zweisam.text.copyFor
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -36,6 +40,10 @@ import org.junit.Rule
 import org.junit.Test
 import java.io.File
 import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * The app on a real Android 8, as on Burak's phone. CI passes `webUrl`, where it serves the web app's `public` folder,
@@ -64,35 +72,91 @@ class AndroidEightTest {
     }
 
     @Test
-    fun replacesADamagedModelWritesDownTheTurkishClipAndListens() {
+    fun replacesADamagedModelAndListens() {
         damageTheModel()
-        open(webUrl)
-        openSpeedPage()
-        runSpeedTest()
-        rule.onNodeWithText(t.copyResults).performClick()
-        rule.waitFor(t.copied)
-        assertTrue(copied(), SENTENCE in copied())
+        speaking(webUrl)
+        // The engine refused the files while the page opened, so they are gone.
+        rule.waitUntil(60_000) { models().state.value == ModelState.Missing }
+        allowMicrophone()
+        rule.onNodeWithContentDescription(t.speak).performClick()
+        rule.waitUntil(300_000) { rule.has(t.modelReady) }
+        rule.onNodeWithText(t.speak).performClick()
 
         // The emulator has no voice. What counts is that recording works and comes to an end.
-        allowMicrophone()
-        rule.onNodeWithText(t.speakTen).performClick()
-        rule.waitUntil(60_000) {
-            rule.has(t.nothingHeard) || rule.has(t.ownVoice("0:10"))
-        }
-        assertEquals(
+        rule.waitUntil(60_000) { rule.has("0:03") }
+        rule.onNodeWithText(t.done).performClick()
+        rule.waitUntil(120_000) { rule.has(t.nothingHeard) || rule.has(t.checkText) }
+        assertFalse(
             "the recording is deleted",
-            false,
             app.container.recorder.file
                 .exists(),
         )
     }
 
+    /** As after the app was closed while it listened. The real model writes down the Turkish clip. */
+    @Test
+    fun writesDownARecordingThatWasFound() {
+        keepRecording(seconds = 0)
+        speaking(webUrl)
+        rule.waitFor(t.recordingKept)
+        rule.onNodeWithText(t.writeDown).performClick()
+        rule.waitUntil(
+            300_000,
+        ) { rule.onAllNodes(hasText(SENTENCE, substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        assertFalse(
+            app.container.recorder.file
+                .exists(),
+        )
+    }
+
+    /** The longest recording there is, written down in the memory the S7 Edge can spare. */
+    @Test
+    fun writesDownFiveMinutesInLittleMemory() {
+        keepRecording(seconds = MAX_RECORDING_SECONDS)
+        speaking(webUrl)
+        rule.waitFor(t.recordingKept)
+        rule.onNodeWithText(t.writeDown).performClick()
+        val memory = Debug.MemoryInfo()
+        var most = 0
+        rule.waitUntil(1_200_000) {
+            Debug.getMemoryInfo(memory)
+            most = maxOf(most, memory.totalPss / 1024)
+            Thread.sleep(500)
+            !app.container.recorder.file
+                .exists()
+        }
+        Log.i("zweisam-frames", "5 minutes written down, at most $most MB")
+        assertTrue("$most MB", most < MOST_MB)
+    }
+
+    @Test
+    fun drawsTheVoiceWithOpenGl() {
+        open(webUrl)
+        val drawn = CountDownLatch(1)
+        var orb: OrbView? = null
+        checkNotNull(activity).onActivity { screen ->
+            orb =
+                OrbView(screen).apply {
+                    own = floatArrayOf(0.4f, 0.8f, 0.8f)
+                    other = floatArrayOf(1f, 0.6f, 0.5f)
+                    level = 0.7f
+                    onDrawing = { drawn.countDown() }
+                }
+            screen.addContentView(orb, ViewGroup.LayoutParams(600, 300))
+        }
+        assertTrue("no picture", drawn.await(30, TimeUnit.SECONDS))
+        instrumentation.runOnMainSync {
+            val picture = checkNotNull(orb?.bitmap)
+            assertTrue("an empty picture", Color.alpha(picture.getPixel(picture.width / 2, picture.height / 2)) > 200)
+        }
+    }
+
     @Test
     fun offersAnotherTryWithoutAConnection() {
         File(app.noBackupFilesDir, "asr/$ASR_VERSION").deleteRecursively()
-        open("http://10.0.2.2:9")
-        openSpeedPage()
-        rule.onNodeWithText(t.speedStart).performClick()
+        speaking("http://10.0.2.2:9")
+        allowMicrophone()
+        rule.onNodeWithContentDescription(t.speak).performClick()
         rule.waitFor(t.modelFailed)
         rule.onNodeWithText(t.tryAgain).performClick()
         rule.waitFor(t.modelFailed)
@@ -139,7 +203,7 @@ class AndroidEightTest {
             activity?.close()
             web.mode = FakeWebApp.Mode.Broken
             app.container.recorder.file
-                .writeText("voice")
+                .writeBytes(ByteArray(64_000))
             open(web.url, web.url)
             rule.waitFor(t.reading)
 
@@ -230,7 +294,7 @@ class AndroidEightTest {
         val folder = File(app.noBackupFilesDir, "asr/$ASR_VERSION").apply { mkdirs() }
         val sizes = mapOf("tr-az.tzf" to 37_020_527L, "silero_vad.onnx" to 2_204_103L, "tinypar.tpar" to 809_036L)
         for ((name, size) in sizes) RandomAccessFile(File(folder, name), "rw").use { it.setLength(size) }
-        assertTrue(AppContainer(app, webUrl).models.state.value is ModelState.Ready)
+        assertTrue(AppContainer(app, webUrl).models(Lang.Turkish)?.state?.value is ModelState.Ready)
     }
 
     private fun open(
@@ -248,18 +312,24 @@ class AndroidEightTest {
         activity = ActivityScenario.launch(MainActivity::class.java)
     }
 
-    /** A long press on the logo. */
-    private fun openSpeedPage() {
-        val logo =
-            SemanticsMatcher("logo") { it.config.getOrNull(SemanticsActions.OnLongClick)?.label == t.speedTitle }
-        rule.onNode(logo).performSemanticsAction(SemanticsActions.OnLongClick)
-        rule.waitFor(t.speedStart)
+    /** The conversation, signed in, with the web app at [url] for the speech model. */
+    private fun speaking(url: String) {
+        runBlocking { app.container.sessions.signIn(Person.Burak, "session") }
+        app.container = AppContainer(app, url, "", FakeChat(3))
+        app.container.start()
+        activity = ActivityScenario.launch(MainActivity::class.java)
     }
 
-    private fun runSpeedTest() {
-        rule.onNodeWithText(t.speedStart).performClick()
-        rule.waitUntil(300_000) { rule.has(t.copyResults) || rule.has(t.tryAgain) }
-        rule.onNodeWithText(t.copyResults).assertExists()
+    private fun models() = checkNotNull(app.container.models(Lang.Turkish))
+
+    /** The clip as a kept recording, once or again and again until it is [seconds] long. */
+    private fun keepRecording(seconds: Int) {
+        val clip = runBlocking { checkNotNull(AppContainer(app, webUrl).models(Lang.Turkish)).clip() }
+        val samples = maxOf(clip.size, seconds * SAMPLE_RATE)
+        val pcm = ByteBuffer.allocate(samples * 2).order(ByteOrder.LITTLE_ENDIAN)
+        repeat(samples) { pcm.putShort((clip[it % clip.size] * 32_767).toInt().toShort()) }
+        app.container.recorder.file
+            .writeBytes(pcm.array())
     }
 
     /** `UiAutomation.grantRuntimePermission` needs Android 9. Reading to the end waits until the command is done. */
@@ -279,6 +349,8 @@ class AndroidEightTest {
     }
 
     private companion object {
+        const val MOST_MB = 300
+
         /** From the web app's `public/asr/clips/README.md`. */
         const val SENTENCE = "Bazı festivaller küçük çocuklu aileler için özel kamp alanlarına sahiptir."
     }

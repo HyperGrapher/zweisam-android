@@ -59,6 +59,8 @@ class Backend(
 
     override fun avatars(): Flow<Avatars> = known { client.subscribe<Avatars>("avatars:get") }
 
+    override fun phrases(): Flow<List<Phrase>> = known { client.subscribe<List<Phrase>>("phrases:list") }
+
     override val ready: Flow<Boolean> =
         client.authState.map { it is AuthState.Authenticated }.distinctUntilChanged()
 

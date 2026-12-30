@@ -8,7 +8,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -19,8 +18,6 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -30,9 +27,6 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.onLongClick
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -124,8 +118,7 @@ fun Logo(
     height: Dp,
     modifier: Modifier = Modifier,
     talking: Boolean = false,
-    onHeld: (() -> Unit)? = null,
-) = Box(modifier.held(onHeld).size(height * (46f / 38f), height)) {
+) = Box(modifier.size(height * (46f / 38f), height)) {
     if (talking) {
         val turns = rememberInfiniteTransition()
         Bubble(burakBubble, turns.turn(0))
@@ -134,21 +127,6 @@ fun Logo(
         Bubble(burakBubble, null)
         Bubble(susiBubble, null)
     }
-}
-
-/** The way to the speed page, only until A4. */
-@Composable
-fun Modifier.held(action: (() -> Unit)?): Modifier {
-    if (action == null) return this
-    val label = LocalCopy.current.speedTitle
-    val now by rememberUpdatedState(action)
-    return pointerInput(Unit) { detectTapGestures(onLongPress = { now() }) }
-        .semantics {
-            onLongClick(label) {
-                now()
-                true
-            }
-        }
 }
 
 /** Up and down again in the first 60 percent, then a rest. */
@@ -187,11 +165,10 @@ private fun Bubble(
 fun Brand(
     height: Dp,
     talking: Boolean = false,
-    onHeld: (() -> Unit)? = null,
 ) = Row(
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(10.dp),
 ) {
-    Logo(height, talking = talking, onHeld = onHeld)
+    Logo(height, talking = talking)
     Text(LocalCopy.current.appName, style = Zweisam.type.brand)
 }

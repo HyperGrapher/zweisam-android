@@ -21,6 +21,9 @@ import com.hypergrapher.zweisam.dock.CheckBack
 import com.hypergrapher.zweisam.dock.DockState
 import com.hypergrapher.zweisam.dock.Engine
 import com.hypergrapher.zweisam.dock.Mode
+import com.hypergrapher.zweisam.speech.SpeechState
+import com.hypergrapher.zweisam.speech.SpeechState.Download.Step
+import com.hypergrapher.zweisam.speech.SpeechState.Problem.What
 import com.hypergrapher.zweisam.ui.SheetContent
 import com.hypergrapher.zweisam.ui.Zweisam
 import com.hypergrapher.zweisam.ui.ZweisamTheme
@@ -132,6 +135,37 @@ class DockScreenshotTest {
             }
         }
 
+    private val levels =
+        listOf(18, 40, 66, 34, 80, 100, 58, 30, 72, 92, 46, 24, 60, 84, 38, 20, 52, 76, 44, 22).map { it / 100f }
+
+    private fun speaking(
+        name: String,
+        speech: SpeechState,
+        dock: DockState = DockState(),
+    ) = shoot(name) { Chat(dock, speech = speech) }
+
+    @Test fun modelDownload() = speaking("speech-download", SpeechState.Download(16_000_000, 40_000_000, Step.Loading))
+
+    @Test fun modelReady() = speaking("speech-ready", SpeechState.Download(40_000_000, 40_000_000, Step.Ready))
+
+    @Test fun modelFailed() = speaking("speech-download-failed", SpeechState.Download(0, 40_000_000, Step.Failed))
+
+    @Test fun recording() = speaking("speech-recording", SpeechState.Recording(6, levels))
+
+    @Test fun recordingLast() = speaking("speech-recording-last", SpeechState.Recording(288, levels))
+
+    @Test fun writing() = speaking("speech-writing", SpeechState.Writing(0f, 9f))
+
+    @Test fun writingLong() = speaking("speech-writing-long", SpeechState.Writing(160f, 190f))
+
+    @Test fun heard() = shoot("speech-heard") { Chat(typing.copy(voice = true)) }
+
+    @Test fun nothingHeard() = speaking("speech-nothing", SpeechState.Problem(What.Nothing))
+
+    @Test fun micBlocked() = speaking("speech-blocked", SpeechState.Problem(What.Blocked))
+
+    @Test fun recovered() = speaking("speech-recovered", SpeechState.Recovered(130))
+
     @Test fun copied() {
         rule.setContent { ZweisamTheme { Chat(preview) } }
         rule.onNodeWithText("Kopyala").performClick()
@@ -148,12 +182,13 @@ class DockScreenshotTest {
         progress: Progress? = null,
         undo: (() -> Unit)? = null,
         chat: ChatState = ChatState(TALK, live = true),
+        speech: SpeechState = SpeechState.Off,
     ) = ChatScreen(
         chat,
         Person.Burak,
         TODAY,
         mutableSetOf(),
-        dock = DockUi(dock, TextFieldState(dock.text), progress, undo = undo),
+        dock = DockUi(dock, TextFieldState(dock.text), progress, undo = undo, speech = speech),
     )
 
     private fun shoot(

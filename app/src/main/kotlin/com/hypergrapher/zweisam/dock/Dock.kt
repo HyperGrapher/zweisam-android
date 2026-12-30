@@ -20,7 +20,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -49,12 +51,16 @@ import androidx.compose.ui.unit.sp
 import com.hypergrapher.zweisam.Person
 import com.hypergrapher.zweisam.asr.Lang
 import com.hypergrapher.zweisam.backend.Progress
+import com.hypergrapher.zweisam.speech.SpeechEvents
+import com.hypergrapher.zweisam.speech.SpeechPanel
+import com.hypergrapher.zweisam.speech.SpeechState
 import com.hypergrapher.zweisam.ui.DecorativeIcon
 import com.hypergrapher.zweisam.ui.GhostButton
 import com.hypergrapher.zweisam.ui.Header
 import com.hypergrapher.zweisam.ui.IconButton
 import com.hypergrapher.zweisam.ui.Icons
 import com.hypergrapher.zweisam.ui.LocalCopy
+import com.hypergrapher.zweisam.ui.OutlineButton
 import com.hypergrapher.zweisam.ui.PrimaryButton
 import com.hypergrapher.zweisam.ui.WarnNote
 import com.hypergrapher.zweisam.ui.Zweisam
@@ -72,6 +78,8 @@ class DockEvents(
     val checkBack: () -> Unit = {},
     val write: () -> Unit = {},
     val send: () -> Unit = {},
+    /** The microphone. The text goes to the place given, or replaces what is there. */
+    val talk: (Selection?) -> Unit = {},
 )
 
 /** From this many characters on, the box counts them. */
@@ -91,6 +99,8 @@ fun Dock(
     me: Person,
     events: DockEvents,
     modifier: Modifier = Modifier,
+    speech: SpeechState = SpeechState.Off,
+    speechEvents: SpeechEvents = SpeechEvents(),
 ) = Column(
     modifier
         .fillMaxWidth()
@@ -102,8 +112,13 @@ fun Dock(
         .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 14.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
 ) {
+    // While something is said or written down, that is all there is to see.
+    if (speech != SpeechState.Off) {
+        SpeechPanel(speech, speechEvents)
+        return@Column
+    }
     when (state.mode) {
-        Mode.Idle -> Idle(state.text, events.open)
+        Mode.Idle -> Idle(state.text, events)
         Mode.Typing -> Writer(state, field, focus, me, events)
         Mode.Translating -> Translating(state, progress, me)
         Mode.Preview -> Preview(state, me, events)
@@ -115,18 +130,18 @@ fun Dock(
 @Composable
 private fun Idle(
     text: String,
-    onOpen: () -> Unit,
-) {
+    events: DockEvents,
+) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
     val t = LocalCopy.current
-    val shape = RoundedCornerShape(26.dp)
+    val shape = RoundedCornerShape(28.dp)
     Row(
         Modifier
-            .fillMaxWidth()
+            .weight(1f)
             .clip(shape)
             .background(Zweisam.colors.background)
             .border(1.dp, Zweisam.colors.border, shape)
-            .clickable(role = Role.Button, onClick = onOpen)
-            .heightIn(min = 52.dp)
+            .clickable(role = Role.Button, onClick = events.open)
+            .heightIn(min = 56.dp)
             .padding(horizontal = 18.dp, vertical = 12.dp),
         Arrangement.spacedBy(12.dp),
         Alignment.CenterVertically,
@@ -139,6 +154,22 @@ private fun Idle(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+    // Unfinished text stays, the speech is added to it.
+    val end = Selection(text.length, text.length).takeIf { text.isNotEmpty() }
+    // With a soft ring around it, so it is the first thing the thumb finds.
+    Box(Modifier.size(56.dp).background(Zweisam.colors.primaryTint, CircleShape), Alignment.Center) {
+        Box(
+            Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(Zweisam.colors.primary)
+                .clickable(role = Role.Button) { events.talk(end) }
+                .semantics { contentDescription = t.speak },
+            Alignment.Center,
+        ) {
+            DecorativeIcon(Icons.Mic, 24.dp, Zweisam.colors.onPrimary)
+        }
     }
 }
 
@@ -154,6 +185,13 @@ private fun ColumnScope.Writer(
     val touches = remember { MutableInteractionSource() }
     val focused by touches.collectIsFocusedAsState()
     val shape = RoundedCornerShape(16.dp)
+    // What was spoken may have been heard wrong, so it can be said again.
+    if (state.voice) {
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Text(t.checkText, color = Zweisam.colors.mutedForeground, style = Zweisam.type.label)
+            GhostButton(t.speakAgain, { events.talk(null) }, icon = Icons.Mic)
+        }
+    }
     Box(
         Modifier
             .weight(1f, fill = false)
@@ -226,7 +264,14 @@ fun Editor(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Limit(state.text)
-        PrimaryButton(t.translate, events.translate, Modifier.fillMaxWidth(), enabled = canTranslate(state.text))
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            OutlineButton(
+                t.speakMore,
+                { events.talk(Selection(field.selection.min, field.selection.max)) },
+                icon = Icons.Mic,
+            )
+            PrimaryButton(t.translate, events.translate, Modifier.weight(1f), enabled = canTranslate(state.text))
+        }
     }
 }
 

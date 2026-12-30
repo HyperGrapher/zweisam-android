@@ -53,7 +53,6 @@ import com.hypergrapher.zweisam.ui.glow
 fun SignInPage(
     viewModel: SignInViewModel,
     addressMissing: Boolean,
-    onLogoHeld: () -> Unit,
 ) {
     val autofill = LocalAutofillManager.current
     SignInScreen(
@@ -67,7 +66,6 @@ fun SignInPage(
         },
         compact = WindowInsets.ime.getBottom(LocalDensity.current) > 0,
         addressMissing = addressMissing,
-        onLogoHeld = onLogoHeld,
     )
 }
 
@@ -80,7 +78,6 @@ fun SignInScreen(
     onSignIn: () -> Unit,
     compact: Boolean = false,
     addressMissing: Boolean = false,
-    onLogoHeld: () -> Unit = {},
 ) {
     val t = LocalCopy.current
     val shake = remember { Animatable(0f) }
@@ -112,7 +109,7 @@ fun SignInScreen(
                     .padding(horizontal = 22.dp, vertical = if (compact) 12.dp else 24.dp),
                 Arrangement.spacedBy(if (compact) 12.dp else 16.dp, Alignment.CenterVertically),
             ) {
-                if (!compact) Brand(36.dp, talking = state.busy, onHeld = onLogoHeld)
+                if (!compact) Brand(36.dp, talking = state.busy)
                 Column {
                     Text(
                         t.signInTitle,

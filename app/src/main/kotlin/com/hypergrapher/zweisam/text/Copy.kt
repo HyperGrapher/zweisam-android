@@ -142,24 +142,8 @@ data class Copy(
     val crashedText: String,
     val copyDetails: String,
     val close: String,
-    // The speed page, only until A4.
-    val speedTitle: String,
-    val speedBefore: (mega: Int) -> String,
-    val speedStart: String,
-    val speedIntro: String,
-    val speedFailed: String,
     val addressMissing: String,
     val webAddressMissing: String,
-    val cores: String,
-    val allCores: String,
-    val fastCores: String,
-    /** With one digit after the comma. */
-    val shortSeconds: (seconds: Double) -> String,
-    val ownVoice: (clock: String) -> String,
-    val speakTen: String,
-    val copyResults: String,
-    val resultsHead: String,
-    val writtenAfter: (clock: String, seconds: String) -> String,
 )
 
 data class ByEngine(
@@ -334,24 +318,8 @@ private val turkish =
         crashedText = "Ayrıntıları kopyalayıp geliştiren ajana gönderebilirsin. İçinde mesaj yok.",
         copyDetails = "Ayrıntıları kopyala",
         close = "Kapat",
-        speedTitle = "Hız denemesi",
-        speedBefore = {
-            "Türkçe konuşma modeli bir kez iner, $it MB. Sonra deneme başlar. Bitene kadar uygulamayı açık tut."
-        },
-        speedStart = "Denemeyi başlat",
-        speedIntro = "Türkçe konuşma modeli hazır. 10 saniyelik konuşma için geçen süre:",
-        speedFailed = "Deneme olmadı",
         addressMissing = "Bu sürümde web uygulamasının adresi eksik, bu yüzden konuşma modeli inemez.",
         webAddressMissing = "Bu sürümde sunucu adresleri eksik, bu yüzden giriş yapılamaz.",
-        cores = "Çekirdekler",
-        allCores = "Hepsi",
-        fastCores = "Hızlılar",
-        shortSeconds = { "%.1f sn".format(TR, it) },
-        ownVoice = { "Kendi sesinle, $it" },
-        speakTen = "10 saniye konuş",
-        copyResults = "Sonuçları kopyala",
-        resultsHead = "10 saniyelik konuşma için geçen süre",
-        writtenAfter = { clock, seconds -> "Kendi sesimle $clock, konuşma bittikten $seconds sonra yazıldı" },
     )
 
 private val german =
@@ -495,26 +463,9 @@ private val german =
         crashedText = "Du kannst die Details kopieren und weitergeben. Es stehen keine Nachrichten darin.",
         copyDetails = "Details kopieren",
         close = "Schließen",
-        speedTitle = "Tempotest",
-        speedBefore = {
-            "Das türkische Sprachmodell wird einmal geladen, $it MB. Dann beginnt der Test. " +
-                "Lass die App so lange offen."
-        },
-        speedStart = "Test starten",
-        speedIntro = "Das türkische Sprachmodell ist bereit. So lange dauern 10 Sekunden Sprache:",
-        speedFailed = "Der Test hat nicht geklappt",
         addressMissing =
             "In dieser Version fehlt die Adresse der Web-App, deshalb kann das Sprachmodell nicht geladen werden.",
         webAddressMissing = "In dieser Version fehlen die Serveradressen, deshalb geht das Anmelden nicht.",
-        cores = "Kerne",
-        allCores = "Alle",
-        fastCores = "Schnelle",
-        shortSeconds = { "%.1f s".format(DE, it) },
-        ownVoice = { "Mit deiner Stimme, $it" },
-        speakTen = "10 Sekunden sprechen",
-        copyResults = "Ergebnisse kopieren",
-        resultsHead = "Zeit für 10 Sekunden Sprache",
-        writtenAfter = { clock, seconds -> "Mit meiner Stimme $clock, aufgeschrieben $seconds nach dem Ende" },
     )
 
 fun copyFor(lang: Lang): Copy =
