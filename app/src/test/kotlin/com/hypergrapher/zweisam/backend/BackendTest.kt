@@ -72,5 +72,16 @@ class BackendTest {
             backend.rate("id1", "odd")
             assertEquals(mapOf("ids" to """["id1","id2"]"""), ffi.mutations["messages:markRead"])
             assertEquals(mapOf("id" to "\"id1\"", "rating" to "\"odd\""), ffi.mutations["messages:rate"])
+
+            backend.setEngine("deepl")
+            assertEquals(mapOf("engine" to "\"deepl\""), ffi.mutations["settings:setEngine"])
+            // The stand-in answers nothing that could be read, only what went out counts.
+            runCatching { backend.send("c1", "Merhaba", "Hallo", "gemma", "typed") }
+            assertEquals(
+                setOf("clientId", "original", "translated", "engine", "input"),
+                ffi.mutations["messages:send"]?.keys,
+            )
+            runCatching { backend.translate("Merhaba", "gemma", "job", "send") }
+            assertEquals(setOf("text", "engine", "jobId", "direction"), ffi.actions["translate:run"]?.keys)
         }
 }

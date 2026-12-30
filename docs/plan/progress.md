@@ -8,7 +8,7 @@ Update this in every milestone PR: the date, the PR, anything done differently f
 | Web changes | live | | 30 December 2026 |
 | A1 Look and sign-in | done | [3](https://github.com/HyperGrapher/zweisam-android/pull/3) | 30 December 2026 |
 | A2 Conversation | phone test passed, click and rings added after it | [4](https://github.com/HyperGrapher/zweisam-android/pull/4) | 30 December 2026 |
-| A3 Write, translate, send | not started | | |
+| A3 Write, translate, send | waiting for the phone test | | 30 December 2026 |
 | A4 Voice | not started | | |
 | A5 Names, settings, photo | not started | | |
 | A6 Notifications | not started | | |
@@ -70,7 +70,22 @@ Measured on 30 December 2026 with Android 8.0.0. The best setup is 4 threads on 
 - The messages are in Room without a write-ahead log, so that signing out leaves nothing in a second file. The pictures' addresses are kept there too.
 - The speed with 500 messages is measured in the Android 8 test, in a debug build on the emulator. It was not measured in a release build. With 500 messages, 90 % of frames took under 2 ms of the app's own time, 99 % under 6 ms, the longest 37 ms. Drawing on the graphics chip isn't in that.
 
+**A3**
+
+- Improved on the web app and the mockups, as in A2:
+  - The translation is shown as the bubble it is about to become. "Ne diyor?", "Başka türlü" and "Karşılaştır" are buttons with a shape, and "Gönder" takes the width beside "Kopyala".
+  - While translating, the logo's bubbles take turns. A long text has a progress bar.
+  - From 7,000 characters on the box counts them.
+  - The keyboard is told the language, so it suggests Turkish words.
+- The closed dock has no microphone, that is A4. Nothing in A3 speaks.
+- The draft is in DataStore, the outbox in a new table of the message database (version 2, with a migration that keeps the messages). Signing out deletes both, and asks first if something still waits.
+- The back button also leaves the comparison and the error, to the translation or the text.
+- "Yazı silindi · Geri al" stays 6 seconds.
+- An unsent message is a normal bubble. It turns into a waiting one only without a connection or after the server refused it, as in the web app.
+- The Android 8 test writes, translates and sends with a stand-in. The real `translate:run` and `messages:send` were never called from the app.
+
 ## Open for Burak
 
+- The A3 phone test in its pull request.
 - A short phone test of the click and the rings.
 - After an hour in the pocket, a new message should show within 3 seconds. If it takes longer, the app has to make a new Convex client when it comes back, see `a2-conversation.md`.

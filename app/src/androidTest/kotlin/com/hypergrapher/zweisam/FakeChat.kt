@@ -4,8 +4,11 @@ import com.hypergrapher.zweisam.backend.Avatars
 import com.hypergrapher.zweisam.backend.ChatBackend
 import com.hypergrapher.zweisam.backend.Message
 import com.hypergrapher.zweisam.backend.MessagesPage
+import com.hypergrapher.zweisam.backend.Progress
+import com.hypergrapher.zweisam.backend.Translation
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import java.time.LocalDateTime
@@ -26,14 +29,56 @@ class FakeChat(
 
     override val connected = flowOf(answering)
 
+    override val ready = flowOf(answering)
+
+    /** What was sent from here, newest first. */
+    val sent = MutableStateFlow(emptyList<Message>())
+
     override fun newest(count: Int): Flow<MessagesPage> =
         flow {
             if (answering) {
                 val oldest = maxOf(1, total - count + 1)
-                emit(MessagesPage((total downTo oldest).map(::message), oldest == 1, ""))
+                val before = (total downTo oldest).map(::message)
+                sent.collect { emit(MessagesPage(it + before, oldest == 1, "")) }
             }
             awaitCancellation()
         }
+
+    override fun engine(): Flow<String> = flowOf("gemma")
+
+    override suspend fun setEngine(engine: String) = Unit
+
+    override suspend fun translate(
+        text: String,
+        engine: String,
+        jobId: String,
+        direction: String,
+        avoid: String?,
+    ) = Translation("Übersetzt: $text", engine)
+
+    override fun progress(jobId: String): Flow<Progress?> = flowOf(null)
+
+    override suspend fun send(
+        clientId: String,
+        original: String,
+        translated: String,
+        engine: String,
+        input: String,
+    ) {
+        val message =
+            Message(
+                clientId,
+                System.currentTimeMillis().toDouble(),
+                clientId,
+                "burak",
+                "tr",
+                original,
+                translated,
+                engine,
+                input,
+            )
+        sent.value = listOf(message) + sent.value
+    }
 
     override fun avatars(): Flow<Avatars> = flowOf(Avatars())
 

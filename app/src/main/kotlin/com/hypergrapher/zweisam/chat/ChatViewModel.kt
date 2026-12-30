@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
@@ -51,6 +52,10 @@ data class ChatState(
     val pictures: Map<Person, String> = emptyMap(),
     /** The backend has answered since the conversation was opened. */
     val live: Boolean = false,
+    /** Sent from here, not arrived, and not on the way right now: no connection, or the server refused. */
+    val waiting: Set<String> = emptySet(),
+    /** Messages that signing out would lose. */
+    val unsent: Boolean = false,
 )
 
 /** The conversation of one person, from signing in until signing out. */
@@ -60,6 +65,9 @@ class ChatViewModel(
     backends: Flow<ChatBackend?>,
     online: Flow<Boolean>,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** What the outbox still holds, oldest first. */
+    unsent: Flow<List<MessageRow>> = flowOf(emptyList()),
+    stuck: Flow<Boolean> = flowOf(false),
 ) : ViewModel() {
     private val owner = store.owner
     private val backend = MutableStateFlow<ChatBackend?>(null)
@@ -103,8 +111,19 @@ class ChatViewModel(
 
     private val rows = window.flatMapLatest { asked -> store.newest(asked) }
 
-    /** Null until what is kept has been read. */
-    val state: StateFlow<ChatState?> =
+    /** Those the server has sent by now. They are not shown a second time when they have scrolled out. */
+    private val sent = mutableSetOf<String>()
+
+    /**
+     * What was ever waiting. A message leaves the outbox a moment before the server's copy is kept, and it must not
+     * disappear in between.
+     */
+    private val pending =
+        unsent.runningFold(emptyList<MessageRow>() to emptyList<MessageRow>()) { (before, _), now ->
+            (before + now).distinctBy { it.clientId } to now
+        }
+
+    private val kept =
         combine(rows, answer, offline, store.avatars, window) { messages, answer, offline, pictures, asked ->
             ChatState(
                 messages = messages,
@@ -114,6 +133,19 @@ class ChatViewModel(
                 offline = offline,
                 pictures = pictures,
                 live = answer != null,
+            )
+        }
+
+    /** Null until what is kept has been read. */
+    val state: StateFlow<ChatState?> =
+        combine(kept, pending, stuck) { state, (all, inOutbox), stuck ->
+            sent += state.messages.map { it.clientId }
+            val extra = all.filter { it.clientId !in sent }
+            state.copy(
+                messages = extra.asReversed() + state.messages,
+                loading = state.loading && extra.isEmpty(),
+                waiting = if (state.offline || stuck) extra.mapTo(mutableSetOf()) { it.clientId } else emptySet(),
+                unsent = inOutbox.isNotEmpty(),
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 

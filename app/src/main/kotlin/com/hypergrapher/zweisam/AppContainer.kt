@@ -14,9 +14,11 @@ import com.hypergrapher.zweisam.backend.ZweisamAuth
 import com.hypergrapher.zweisam.backend.inFront
 import com.hypergrapher.zweisam.backend.online
 import com.hypergrapher.zweisam.crash.CrashReport
+import com.hypergrapher.zweisam.store.Drafts
 import com.hypergrapher.zweisam.store.KeystoreSeal
 import com.hypergrapher.zweisam.store.MessageDatabase
 import com.hypergrapher.zweisam.store.MessageStore
+import com.hypergrapher.zweisam.store.Outbox
 import com.hypergrapher.zweisam.store.SessionStore
 import dev.convex.android.ConvexClientWithAuth
 import kotlinx.coroutines.CoroutineScope
@@ -26,6 +28,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
@@ -50,12 +53,15 @@ class AppContainer(
     val models by lazy { ModelStore(context.noBackupFilesDir, webUrl, Lang.Turkish, http, scope) }
 
     val messages = MessageStore(database)
+    val outbox = Outbox(database)
+    val drafts = Drafts.open(context)
 
-    /** Whoever signs out leaves nothing private behind. A3 adds the draft and the outbox. */
+    /** Whoever signs out leaves nothing private behind. The outbox is in the database, with the messages. */
     val sessions =
         SessionStore(context.noBackupFilesDir, KeystoreSeal()) {
             recorder.file.delete()
             messages.forget()
+            runBlocking { drafts.clear() }
             SingletonImageLoader.get(context).run {
                 memoryCache?.clear()
                 diskCache?.clear()
@@ -69,6 +75,11 @@ class AppContainer(
     val chat: StateFlow<ChatBackend?> = chatState.asStateFlow()
 
     val online = online(context)
+
+    init {
+        // Also what was left waiting when the app was closed.
+        scope.launch { outbox.deliver(chat) }
+    }
 
     /** The connection takes a moment, because of its native library. So not on the main thread. */
     fun start() {

@@ -1,5 +1,6 @@
 package com.hypergrapher.zweisam.chat
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -9,27 +10,36 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -39,21 +49,35 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.hypergrapher.zweisam.Person
+import com.hypergrapher.zweisam.backend.Progress
+import com.hypergrapher.zweisam.dock.Discarded
+import com.hypergrapher.zweisam.dock.Dock
+import com.hypergrapher.zweisam.dock.DockEvents
+import com.hypergrapher.zweisam.dock.DockState
+import com.hypergrapher.zweisam.dock.DockViewModel
+import com.hypergrapher.zweisam.dock.Editor
+import com.hypergrapher.zweisam.dock.Mode
+import com.hypergrapher.zweisam.store.Draft
 import com.hypergrapher.zweisam.ui.Avatar
 import com.hypergrapher.zweisam.ui.Header
 import com.hypergrapher.zweisam.ui.IconButton
 import com.hypergrapher.zweisam.ui.Icons
 import com.hypergrapher.zweisam.ui.LocalCopy
 import com.hypergrapher.zweisam.ui.Logo
+import com.hypergrapher.zweisam.ui.OutlineButton
+import com.hypergrapher.zweisam.ui.PrimaryButton
+import com.hypergrapher.zweisam.ui.Sheet
 import com.hypergrapher.zweisam.ui.WarnNote
 import com.hypergrapher.zweisam.ui.Zweisam
 import com.hypergrapher.zweisam.ui.glow
 import com.hypergrapher.zweisam.ui.held
+import kotlinx.coroutines.delay
 import java.time.LocalDate
 
 @Composable
 fun ChatPage(
     viewModel: ChatViewModel,
+    writing: DockViewModel,
     me: Person,
     onSignOut: () -> Unit,
     onLogoHeld: () -> Unit,
@@ -67,20 +91,95 @@ fun ChatPage(
             viewModel.arrived.collect { author -> if (author != me.id) click() }
         }
     }
+    BackHandler(enabled = writing.state.mode != Mode.Idle) { writing.back() }
+    var discarded by remember { mutableStateOf<Draft?>(null) }
+    LaunchedEffect(discarded) {
+        if (discarded != null) {
+            delay(UNDO_MS)
+            discarded = null
+        }
+    }
+    var asking by remember { mutableStateOf(false) }
+    val events =
+        remember(writing) {
+            DockEvents(
+                open = writing::open,
+                full = writing::full,
+                discard = { discarded = writing.discard() },
+                translate = writing::translate,
+                choose = writing::choose,
+                again = writing::again,
+                differently = writing::differently,
+                compare = writing::compare,
+                checkBack = writing::checkBack,
+                write = writing::write,
+                send = writing::send,
+            )
+        }
     ChatScreen(
         state,
         me,
         today(),
         viewModel.opened,
-        onSignOut,
+        // Signing out would lose what waits, so that is asked first.
+        onSignOut = { if (state?.unsent == true) asking = true else onSignOut() },
         onLogoHeld,
         viewModel::loadOlder,
         viewModel::read,
         viewModel::rate,
+        dock =
+            DockUi(
+                writing.state,
+                writing.field,
+                writing.progress,
+                writing.focus,
+                events,
+                undo =
+                    discarded?.let { old ->
+                        {
+                            writing.restore(old)
+                            discarded = null
+                        }
+                    },
+            ),
     )
+    if (asking) {
+        val t = LocalCopy.current
+        Sheet(t.signOut, { asking = false }) { Losing(onSignOut, { asking = false }) }
+    }
 }
 
-/** The conversation. Writing comes with A3. */
+/** What the sheet says before signing out with messages still waiting. */
+@Composable
+fun Losing(
+    onSignOut: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    val t = LocalCopy.current
+    WarnNote(t.unsentLost)
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
+        OutlineButton(t.cancel, onCancel, Modifier.weight(1f))
+        PrimaryButton(t.signOut, onSignOut, Modifier.weight(1f))
+    }
+}
+
+/** What the dock shows and can do. */
+class DockUi(
+    val state: DockState,
+    val field: TextFieldState,
+    val progress: Progress? = null,
+    val focus: Int = 0,
+    val events: DockEvents = DockEvents(),
+    /** Brings a deleted text back. Null once it is gone for good. */
+    val undo: (() -> Unit)? = null,
+)
+
+private const val UNDO_MS = 6000L
+
+/** The most of the height the dock takes. The rest stays for the conversation. */
+private const val DOCK_SHARE = 0.86f
+
+/** The conversation, with the dock below it, or the editor over it. */
 @Composable
 fun ChatScreen(
     state: ChatState?,
@@ -92,10 +191,14 @@ fun ChatScreen(
     onLoadOlder: () -> Unit = {},
     onRead: (ids: List<String>) -> Unit = {},
     onRate: (id: String, rating: String) -> Unit = { _, _ -> },
-    waiting: Set<String> = emptySet(),
-) {
+    waiting: Set<String> = state?.waiting.orEmpty(),
+    dock: DockUi? = null,
+) = Box(Modifier.fillMaxSize()) {
     val t = LocalCopy.current
-    Column(Modifier.fillMaxSize().glow(0.45f)) {
+    val editing = dock != null && dock.state.mode == Mode.Typing && dock.state.full
+    // Under the editor nothing is seen, so nothing counts as read, and TalkBack doesn't find it.
+    val under = if (editing) Modifier.clearAndSetSemantics {} else Modifier
+    Column(Modifier.fillMaxSize().glow(0.45f).then(under)) {
         Header(
             t.partner,
             // The one you are talking to. Held, it opens the speed page, only until A4.
@@ -109,37 +212,63 @@ fun ChatScreen(
             // Only until A5, when the settings take this place.
             end = { IconButton(Icons.SignOut, t.signOut, onSignOut) },
         )
-        Column(
+        // With a dock, the space behind the phone's bar is the dock's. The keyboard is not.
+        val bottom =
+            if (dock == null) WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom) else WindowInsets.ime
+        BoxWithConstraints(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .windowInsetsPadding(
-                    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
-                ),
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                .windowInsetsPadding(bottom),
         ) {
-            if (state?.offline == true) {
-                Box(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp)) { WarnNote(t.offline) }
-            }
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                when {
-                    state == null -> {}
+            val height = maxHeight
+            Column(Modifier.fillMaxSize()) {
+                if (state?.offline == true) {
+                    Box(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp)) { WarnNote(t.offline) }
+                }
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    when {
+                        state == null -> {}
 
-                    state.loading -> {
-                        Loading()
-                    }
+                        state.loading -> {
+                            Loading()
+                        }
 
-                    state.messages.isEmpty() -> {
-                        Empty()
-                    }
+                        state.messages.isEmpty() -> {
+                            Empty()
+                        }
 
-                    else -> {
-                        MessageList(state, me, today, opened, onLoadOlder, onRead, onRate, waiting)
+                        else -> {
+                            val read = if (editing) NOTHING_READ else onRead
+                            MessageList(state, me, today, opened, onLoadOlder, read, onRate, waiting)
+                        }
                     }
+                    dock?.undo?.let {
+                        Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp)) { Discarded(it) }
+                    }
+                }
+                if (dock != null && !editing) {
+                    Dock(
+                        dock.state,
+                        dock.field,
+                        dock.progress,
+                        dock.focus,
+                        me,
+                        dock.events,
+                        Modifier.heightIn(max = height * DOCK_SHARE),
+                    )
                 }
             }
         }
     }
+    if (dock != null && editing) {
+        // It takes the touches, so none reach the conversation below.
+        Editor(dock.state, dock.field, dock.focus, me, dock.events, Modifier.pointerInput(Unit) {})
+    }
 }
+
+private val NOTHING_READ: (List<String>) -> Unit = {}
 
 @Composable
 private fun Loading() {

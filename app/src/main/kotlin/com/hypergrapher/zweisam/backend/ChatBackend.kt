@@ -34,7 +34,30 @@ data class Avatars(
     val susi: String? = null,
 )
 
-/** What the conversation asks of the backend. The queries only answer once Convex knows who is asking. */
+/** What `translate:run` answers: a text and who wrote it, or what went wrong. */
+@Serializable
+data class Translation(
+    val text: String? = null,
+    val engine: String? = null,
+    /** Set when the free allowance of this engine is used up. */
+    val switchedFrom: String? = null,
+    val error: String? = null,
+)
+
+/** How many parts of a long text are translated. */
+@Serializable
+data class Progress(
+    val done: Double,
+    val total: Double,
+)
+
+/** `settings:get`. */
+@Serializable
+data class Settings(
+    val engine: String,
+)
+
+/** What the conversation and the dock ask of the backend. The queries only answer once Convex knows who is asking. */
 interface ChatBackend {
     /** The connection to Convex stands. */
     val connected: Flow<Boolean>
@@ -43,6 +66,35 @@ interface ChatBackend {
     fun newest(count: Int): Flow<MessagesPage>
 
     fun avatars(): Flow<Avatars>
+
+    /** Convex knows who is asking. Before that every call fails. */
+    val ready: Flow<Boolean>
+
+    /** The translator this person chose last. */
+    fun engine(): Flow<String>
+
+    suspend fun setEngine(engine: String)
+
+    /** `send` translates from my language into the other one, `check` back into mine. */
+    suspend fun translate(
+        text: String,
+        engine: String,
+        jobId: String,
+        direction: String,
+        avoid: String? = null,
+    ): Translation
+
+    /** Null until a long translation has started, and after it. */
+    fun progress(jobId: String): Flow<Progress?>
+
+    /** The same [clientId] twice is one message. */
+    suspend fun send(
+        clientId: String,
+        original: String,
+        translated: String,
+        engine: String,
+        input: String,
+    )
 
     /** At most 100 at once. */
     suspend fun markRead(ids: List<String>)
