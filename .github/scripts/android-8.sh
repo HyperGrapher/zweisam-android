@@ -7,7 +7,6 @@ version() { adb shell dumpsys package "$id" | tr -d '\r' | sed -n 's/.*versionCo
 
 # Opens the app and looks whether it is still there after a few seconds.
 opens() {
-  adb logcat -c
   adb shell am start -W -n "$id/.MainActivity"
   sleep 8
   if ! adb shell pidof "$id" > /dev/null; then

@@ -9,4 +9,8 @@ set -uo pipefail
   python3 .github/scripts/failed_tests.py | head -40
   echo
 } > "summary-$1.md"
+# Nothing known in there: the last lines say where it stopped.
+if [ "$(grep -c '^-' "summary-$1.md")" = 0 ]; then
+  { echo '```'; tail -5 "$2" | cut -c1-200; echo '```'; } >> "summary-$1.md"
+fi
 cat "summary-$1.md"
