@@ -30,3 +30,5 @@ adb shell cat "/data/data/$id/files/marker" | grep -q kept || { echo "FAILED: th
 adb uninstall "$id"
 
 ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.webUrl=http://10.0.2.2:8000
+# How fast the list with 500 messages was, for the pull request.
+adb logcat -d -s zweisam-frames:I

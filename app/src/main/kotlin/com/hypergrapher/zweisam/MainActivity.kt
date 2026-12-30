@@ -12,7 +12,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
@@ -20,15 +19,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.hypergrapher.zweisam.asr.Lang
 import com.hypergrapher.zweisam.chat.ChatPage
+import com.hypergrapher.zweisam.chat.ChatViewModel
 import com.hypergrapher.zweisam.crash.CrashScreen
 import com.hypergrapher.zweisam.signin.SignInPage
 import com.hypergrapher.zweisam.signin.SignInViewModel
 import com.hypergrapher.zweisam.speech.SpeedPage
 import com.hypergrapher.zweisam.speech.SpeedViewModel
 import com.hypergrapher.zweisam.ui.ZweisamTheme
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import java.util.Locale
 
 private const val FADE_MS = 220
@@ -97,18 +94,19 @@ private fun Pages(container: AppContainer) {
                 }
 
                 Page.Chat -> {
-                    ChatPage(container.isLive(), container::signOut, openSpeed)
+                    // Signing out keeps this page for the fade, so it may be without anybody.
+                    signedIn?.let { now ->
+                        // One for each signing in: the next one starts empty.
+                        val chat =
+                            viewModel(key = "chat-${System.identityHashCode(now)}") {
+                                ChatViewModel(container.messages, container.chat, container.online)
+                            }
+                        ChatPage(chat, now.person, container::signOut, openSpeed)
+                    }
                 }
             }
         }
     }
-}
-
-@OptIn(ExperimentalCoroutinesApi::class)
-@Composable
-private fun AppContainer.isLive(): Boolean {
-    val live = remember(this) { backend.flatMapLatest { it?.live ?: flowOf(false) } }
-    return live.collectAsStateWithLifecycle(false).value
 }
 
 /** The same as in the web app: German for German, otherwise Turkish. Turquoise for Turkish, otherwise tulip red. */

@@ -47,8 +47,13 @@ object Icons {
         icon("M12 2a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3z", "M5 11a7 7 0 0 0 14 0M12 18v4")
     val Check = icon("m5 13 4 4L19 7")
 
+    val Good =
+        icon("M7 11v9H3v-9zM7 11l4-8c2 0 3 1 3 3v4h5a2 2 0 0 1 2 2l-2 6a2 2 0 0 1-2 2H7")
+    val Odd =
+        icon("M12 3a9 9 0 0 1 0 18 9 9 0 0 1 0-18z", "M8 16c2-2 6 1 8-1M9 9h.01M15 9h.01")
     val SignOut = icon("M10 4H5v16h5M15 8l4 4-4 4M19 12H9")
     val Back = icon("m15 5-7 7 7 7")
+    val Down = icon("m5 9 7 7 7-7")
     val Next = icon("m9 5 7 7-7 7")
     val Eye = icon("M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z", "M12 9a3 3 0 0 1 0 6 3 3 0 0 1 0-6z")
     val EyeCrossed =
@@ -80,7 +85,8 @@ fun DecorativeIcon(
     icon: ImageVector,
     size: Dp = 20.dp,
     color: Color = LocalContentColor.current,
-) = Icon(icon, contentDescription = null, Modifier.size(size), color)
+    modifier: Modifier = Modifier,
+) = Icon(icon, contentDescription = null, modifier.size(size), color)
 
 private val turquoise = SolidColor(Color(0xFF0B6E79))
 private val tulip = SolidColor(Color(0xFFBF3C2C))
@@ -128,7 +134,7 @@ fun Logo(
 
 /** The way to the speed page, only until A4. */
 @Composable
-private fun Modifier.held(action: (() -> Unit)?): Modifier {
+fun Modifier.held(action: (() -> Unit)?): Modifier {
     if (action == null) return this
     val label = LocalCopy.current.speedTitle
     val now by rememberUpdatedState(action)

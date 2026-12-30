@@ -1,18 +1,22 @@
 package com.hypergrapher.zweisam
 
 import android.content.Context
+import coil3.SingletonImageLoader
 import com.hypergrapher.zweisam.asr.Lang
 import com.hypergrapher.zweisam.asr.ModelStore
 import com.hypergrapher.zweisam.asr.PhoneMicrophone
 import com.hypergrapher.zweisam.asr.Recorder
 import com.hypergrapher.zweisam.asr.SpeechEngine
 import com.hypergrapher.zweisam.backend.Backend
+import com.hypergrapher.zweisam.backend.ChatBackend
 import com.hypergrapher.zweisam.backend.WebApi
 import com.hypergrapher.zweisam.backend.ZweisamAuth
 import com.hypergrapher.zweisam.backend.inFront
 import com.hypergrapher.zweisam.backend.online
 import com.hypergrapher.zweisam.crash.CrashReport
 import com.hypergrapher.zweisam.store.KeystoreSeal
+import com.hypergrapher.zweisam.store.MessageDatabase
+import com.hypergrapher.zweisam.store.MessageStore
 import com.hypergrapher.zweisam.store.SessionStore
 import dev.convex.android.ConvexClientWithAuth
 import kotlinx.coroutines.CoroutineScope
@@ -30,6 +34,9 @@ class AppContainer(
     private val context: Context,
     val webUrl: String = BuildConfig.WEB_URL,
     private val convexUrl: String = BuildConfig.CONVEX_URL,
+    /** Tests put a conversation of their own here, and then there is no Convex. */
+    private val fakeChat: ChatBackend? = null,
+    database: MessageDatabase = MessageDatabase.open(context),
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val http = OkHttpClient.Builder().readTimeout(30, TimeUnit.SECONDS).build()
@@ -42,22 +49,34 @@ class AppContainer(
     // Lazy: without an address there is nothing to load.
     val models by lazy { ModelStore(context.noBackupFilesDir, webUrl, Lang.Turkish, http, scope) }
 
-    /** Whoever signs out leaves nothing private behind. A2 and A3 add the messages, the draft and the outbox. */
-    val sessions = SessionStore(context.noBackupFilesDir, KeystoreSeal()) { recorder.file.delete() }
+    val messages = MessageStore(database)
+
+    /** Whoever signs out leaves nothing private behind. A3 adds the draft and the outbox. */
+    val sessions =
+        SessionStore(context.noBackupFilesDir, KeystoreSeal()) {
+            recorder.file.delete()
+            messages.forget()
+            SingletonImageLoader.get(context).run {
+                memoryCache?.clear()
+                diskCache?.clear()
+            }
+        }
     val web = WebApi(webUrl, http)
 
-    private val backendState = MutableStateFlow<Backend?>(null)
+    private val chatState = MutableStateFlow(fakeChat)
 
     /** Null until the native library is there, and without an address. */
-    val backend: StateFlow<Backend?> = backendState.asStateFlow()
+    val chat: StateFlow<ChatBackend?> = chatState.asStateFlow()
+
+    val online = online(context)
 
     /** The connection takes a moment, because of its native library. So not on the main thread. */
     fun start() {
-        if (convexUrl.isEmpty()) return
+        if (convexUrl.isEmpty() || fakeChat != null) return
         scope.launch {
-            val auth = ZweisamAuth(web, sessions, scope, online(context), inFront())
+            val auth = ZweisamAuth(web, sessions, scope, online, inFront())
             val backend = Backend(context, ConvexClientWithAuth(convexUrl, auth, scope), sessions)
-            backendState.value = backend
+            chatState.value = backend
             backend.stayConnected()
         }
     }

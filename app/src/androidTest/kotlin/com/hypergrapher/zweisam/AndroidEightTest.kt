@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -17,6 +18,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hypergrapher.zweisam.asr.ASR_VERSION
@@ -121,7 +124,7 @@ class AndroidEightTest {
             rule.waitFor(t.signInWrong)
             rule.onNodeWithContentDescription(t.password).performTextReplacement(FakeWebApp.PASSWORD)
             rule.onNodeWithText(t.signIn).performClick()
-            rule.waitFor(t.emptyTitle)
+            rule.waitFor(t.reading)
             // The native library knocks at Convex's door, so all of it works on this Android.
             rule.waitUntil(30_000) { web.convexWasCalled }
             val secrets = listOf(FakeWebApp.PASSWORD, FakeWebApp.SESSION, FakeWebApp.TOKEN)
@@ -138,7 +141,7 @@ class AndroidEightTest {
             app.container.recorder.file
                 .writeText("voice")
             open(web.url, web.url)
-            rule.waitFor(t.emptyTitle)
+            rule.waitFor(t.reading)
 
             // The password is a new one.
             web.mode = FakeWebApp.Mode.SignedOut
@@ -151,6 +154,57 @@ class AndroidEightTest {
         } finally {
             web.close()
         }
+    }
+
+    /** With a real database on this Android, and a conversation of fakes. */
+    @Test
+    fun scrollsThrough500MessagesKeepsThemAndForgetsThemOnSigningOut() {
+        val chat = FakeChat(500)
+        runBlocking { app.container.sessions.signIn(Person.Burak, "session") }
+        openChat(chat)
+        rule.waitFor("Mesaj 500")
+        rule.waitUntil(30_000) { "id500" in chat.read }
+
+        val frames = Frames(checkNotNull(activity))
+        var swipes = 0
+        // Up to the first one, 30 more each time the top comes near.
+        while (!rule.has("Mesaj 1") && swipes < 600) {
+            rule.onNode(hasScrollToIndexAction()).performTouchInput { swipeDown(durationMillis = 100) }
+            swipes++
+        }
+        frames.report("500 messages, $swipes swipes")
+        rule.onNodeWithText("Mesaj 1").assertExists()
+        // The days are named by this Android's own calendar.
+        rule.onNode(hasScrollToIndexAction()).performTouchInput { swipeDown() }
+        // With the year from 2027 on.
+        val day = hasText("Pazartesi, 21 Aralık", substring = true)
+        rule.waitUntil(30_000) { rule.onAllNodes(day).fetchSemanticsNodes().isNotEmpty() }
+
+        // Back down, then the menu of the newest one.
+        rule.onNodeWithContentDescription(t.toEnd).performClick()
+        rule.waitFor("Mesaj 500")
+        rule.onNodeWithText("Mesaj 500", substring = true).performClick()
+        rule.onNodeWithText(t.good).performClick()
+        rule.waitUntil(30_000) { chat.rated == "id500" to "good" }
+        rule.onNodeWithText("Mesaj 499").performClick()
+        rule.onNodeWithText(t.copyBoth).performClick()
+        rule.waitFor(t.copied)
+        assertEquals("${FakeChat.SECRET} 499\n\nMesaj 499", copied())
+
+        // Opened again with no connection: still there, with a notice.
+        activity?.close()
+        openChat(FakeChat(500, answering = false))
+        rule.waitFor("Mesaj 500")
+        rule.waitFor(t.offline)
+
+        runBlocking { app.container.sessions.signOut() }
+        rule.waitFor(t.signInTitle)
+        val leaks =
+            app.dataDir
+                .walk()
+                .filter { it.isFile }
+                .filter { FakeChat.SECRET in it.readText() }
+        assertEquals(emptyList<File>(), leaks.toList())
     }
 
     /** Files of the right size with nothing useful in them. The engine has to refuse them without a crash. */
@@ -166,6 +220,12 @@ class AndroidEightTest {
         convexUrl: String = "",
     ) {
         app.container = AppContainer(app, url, convexUrl)
+        app.container.start()
+        activity = ActivityScenario.launch(MainActivity::class.java)
+    }
+
+    private fun openChat(chat: FakeChat) {
+        app.container = AppContainer(app, webUrl, "", chat)
         app.container.start()
         activity = ActivityScenario.launch(MainActivity::class.java)
     }

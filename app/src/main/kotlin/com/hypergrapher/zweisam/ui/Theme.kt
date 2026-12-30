@@ -42,15 +42,30 @@ data class ZweisamColors(
     val tulip: Color,
     val tulipPale: Color,
     val onPrimary: Color,
+    /** Deeper than the person's colour, for their own bubbles: a long one mustn't glare in the dark. */
+    val turquoiseDeep: Color,
+    val tulipDeep: Color,
+    val onDeep: Color,
     /** The person's own colour, and the other person's pale one. */
     val primary: Color = turquoise,
     val primaryTint: Color = turquoisePale,
     val partnerTint: Color = tulipPale,
+    val own: Color = turquoiseDeep,
 ) {
     fun of(person: Person) =
         when (person) {
-            Person.Burak -> copy(primary = turquoise, primaryTint = turquoisePale, partnerTint = tulipPale)
-            Person.Susi -> copy(primary = tulip, primaryTint = tulipPale, partnerTint = turquoisePale)
+            Person.Burak -> {
+                copy(
+                    primary = turquoise,
+                    primaryTint = turquoisePale,
+                    partnerTint = tulipPale,
+                    own = turquoiseDeep,
+                )
+            }
+
+            Person.Susi -> {
+                copy(primary = tulip, primaryTint = tulipPale, partnerTint = turquoisePale, own = tulipDeep)
+            }
         }
 }
 
@@ -72,6 +87,9 @@ private val dark =
         tulip = Color(0xFFFF8F7D),
         tulipPale = Color(0xFF4A231D),
         onPrimary = Color(0xFF0F151B),
+        turquoiseDeep = Color(0xFF17656F),
+        tulipDeep = Color(0xFF9E3A2D),
+        onDeep = Color(0xFFF4F9FA),
     )
 
 /** The web's 650, between semibold and bold. */

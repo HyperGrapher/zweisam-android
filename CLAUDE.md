@@ -11,7 +11,7 @@ A private chat for two people, as a native app. Burak speaks and reads Turkish o
 ## Rules
 
 - One milestone, one branch, one pull request. Burak merges. Don't start the next milestone in the same PR.
-- **The mockups are the design.** Build each screen to match its mockup in the milestone that names it. No later milestone redoes the design, so a plain default look counts as unfinished.
+- **Improve on the design, don't just copy it.** Burak decided that on 30 December 2026. Take the web app's current UI (`zweisam-stt`) and the mockups as the starting point, and make each screen better in the milestone that names it. No later milestone redoes the design, so a plain default look counts as unfinished.
 - **Android 8.0 has to work.** `minSdk` is 26. A call that needs a newer version crashes on Burak's phone. Lint catches most of them, but only in Android modules, so there are no plain Kotlin/JVM modules here. The Android 8 test in CI catches the rest. Never skip it.
 - **This repository is public, and so are its APKs.** No keys, passwords, keystores, real email addresses or real messages, also not in tests, screenshots or logs. Secrets come from CI.
 - Message text and tokens never go into a log or into the crash report.
@@ -24,4 +24,4 @@ A private chat for two people, as a native app. Burak speaks and reads Turkish o
 
 ## Checks before a PR
 
-`./gradlew check` passes: formatting, lint, unit tests and screenshots. Then open each new screenshot and compare it with its mockup at 360 × 640. The app is dark only, so compare with the dark side.
+`./gradlew check` passes: formatting, lint, unit tests and screenshots. Then open each new screenshot and compare it with its mockup at 360 × 640: nothing of it may be missing. The app is dark only, so compare with the dark side.
