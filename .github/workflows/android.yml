@@ -152,7 +152,8 @@ jobs:
         env:
           APP_VERSION_CODE: ${{ github.run_number }}
           APP_VERSION_NAME: ${{ steps.name.outputs.version }}
-          WEB_URL: ${{ vars.WEB_URL }}
+          # Not a secret, but it works from either tab of the settings.
+          WEB_URL: ${{ vars.WEB_URL || secrets.WEB_URL }}
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -167,6 +168,7 @@ jobs:
             signed=true
           fi
           unset KEYSTORE
+          export WEB_URL="${WEB_URL%/}"
           echo "signed=$signed" >> "$GITHUB_OUTPUT"
           echo "address=$([ -n "$WEB_URL" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           # Without the configuration cache, which would keep the passwords in a file.
@@ -255,7 +257,7 @@ jobs:
               echo
             fi
             if [ "$ADDRESS" = false ]; then
-              echo "⚠️ The variable \`WEB_URL\` is missing, so the app can't load the speech model."
+              echo "⚠️ \`WEB_URL\` is missing, so the app can't load the speech model."
               echo
             fi
             cat summaries/summary-*.md 2> /dev/null || true

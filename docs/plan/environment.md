@@ -26,7 +26,7 @@ Then in this repository on GitHub: Settings, Secrets and variables, Actions, tab
 | `WEB_URL` | the address of the web app, without a slash at the end | A0 |
 | `CONVEX_URL` | the **production** address in the Convex dashboard, it ends in `.convex.cloud` | A1 |
 
-Both are visible in the web app anyway, so they are not secrets. The Convex address is not in Vercel's settings, because the build fills it in there.
+Both are visible in the web app anyway, so they are not secrets. The tab **Secrets** works too, and Burak has `WEB_URL` there: the workflow reads `vars.X || secrets.X`. Do the same for `CONVEX_URL` in A1. The Convex address is not in Vercel's settings, because the build fills it in there.
 
 **3. The coding agent's environment.** The one for Flove works here too. Add these addresses to its list: `static.rust-lang.org`, `index.crates.io`, `static.crates.io`, `raw.githubusercontent.com`. The Android NDK comes from `dl.google.com`, which is already in the list.
 

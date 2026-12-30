@@ -36,6 +36,7 @@ Seconds for 10 seconds of speech, with the same clip. The first line is "Hız te
 - The recorder writes `recording.pcm` already. Nothing reads it yet, that is `a4/recovered`.
 - Class and function names stay readable in the APK (`-dontobfuscate`). Line numbers in a crash report need the `map-<tag>.txt.gz` of the same release: `retrace <map> <report>`, from the Android command-line tools.
 - `android-8` serves the model from the runner, so the test covers the real download. It also installs a second build over the first one and opens the shrunk release build. Convex joins in A1.
+- `WEB_URL` is stored as a repository secret, not a variable. The workflow reads both.
 
 ## Open for Burak
 
