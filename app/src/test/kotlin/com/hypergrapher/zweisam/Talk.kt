@@ -17,6 +17,7 @@ fun message(
     voice: Boolean = false,
     day: LocalDate = TODAY,
     rating: String? = null,
+    read: Boolean = true,
 ) = MessageRow(
     clientId = "m$number",
     id = "id$number",
@@ -32,7 +33,7 @@ fun message(
     translated = if (author == Person.Burak) german else turkish,
     engine = "gemma",
     input = if (voice) "voice" else "typed",
-    readAt = 1.0,
+    readAt = if (read) 1.0 else null,
     rating = rating,
 )
 
@@ -68,4 +69,4 @@ private val LONG_GERMAN =
         "ganz früh auf dem Markt, die Orangen sind gerade richtig reif und die Stände waren kunterbunt.\n\n" +
         "Danach bin ich am Fluss entlangspaziert."
 
-val LONG = listOf(message(9, Person.Burak, LONG_TURKISH, LONG_GERMAN, "08:40", true))
+val LONG = listOf(message(9, Person.Burak, LONG_TURKISH, LONG_GERMAN, "08:40", true, read = false))
