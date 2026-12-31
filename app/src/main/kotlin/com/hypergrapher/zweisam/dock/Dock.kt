@@ -78,6 +78,7 @@ class DockEvents(
     val checkBack: () -> Unit = {},
     val write: () -> Unit = {},
     val send: () -> Unit = {},
+    val sendAsIs: () -> Unit = {},
     /** The microphone. The text goes to the place given, or replaces what is there. */
     val talk: (Selection?) -> Unit = {},
 )
@@ -220,9 +221,30 @@ private fun ColumnScope.Writer(
     Limit(state.text)
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         GhostButton(t.cancel, events.discard)
-        PrimaryButton(t.translate, events.translate, enabled = canTranslate(state.text))
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (offersAsIs(state.text)) GhostButton(t.sendAsIs, events.sendAsIs)
+            Submit(state.text, events)
+        }
     }
 }
+
+/** Translates. Without words there is nothing to translate, and it is just sent. */
+@Composable
+private fun Submit(
+    text: String,
+    events: DockEvents,
+    modifier: Modifier = Modifier,
+) {
+    val t = LocalCopy.current
+    if (text.isBlank() || hasWords(text)) {
+        PrimaryButton(t.translate, events.translate, modifier, enabled = canTranslate(text))
+    } else {
+        PrimaryButton(t.send, events.sendAsIs, modifier, icon = Icons.Send, enabled = canTranslate(text))
+    }
+}
+
+/** Words can also go out as they are. */
+private fun offersAsIs(text: String) = hasWords(text) && canTranslate(text)
 
 /** The text over the whole height. Text, cursor and undo are the same as in the small box. */
 @Composable
@@ -264,14 +286,19 @@ fun Editor(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Limit(state.text)
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-            OutlineButton(
-                t.speakMore,
-                { events.talk(Selection(field.selection.min, field.selection.max)) },
-                icon = Icons.Mic,
-            )
-            PrimaryButton(t.translate, events.translate, Modifier.weight(1f), enabled = canTranslate(state.text))
+        // Over the full height there is no room for all three in a row.
+        val asIs = offersAsIs(state.text)
+        val talkMore = { events.talk(Selection(field.selection.min, field.selection.max)) }
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            if (asIs) {
+                GhostButton(t.speakMore, talkMore, icon = Icons.Mic)
+                GhostButton(t.sendAsIs, events.sendAsIs)
+            } else {
+                OutlineButton(t.speakMore, talkMore, icon = Icons.Mic)
+                Submit(state.text, events, Modifier.weight(1f).padding(start = 10.dp))
+            }
         }
+        if (asIs) Submit(state.text, events, Modifier.fillMaxWidth())
     }
 }
 

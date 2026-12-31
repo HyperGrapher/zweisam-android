@@ -140,6 +140,9 @@ data class Inserted(
     val cursor: Int,
 )
 
+/** Emoji, numbers and marks read the same in both languages. */
+fun hasWords(text: String) = text.any(Char::isLetter)
+
 /** Puts spoken text into a written one, with spaces where they belong. */
 fun insert(
     text: String,

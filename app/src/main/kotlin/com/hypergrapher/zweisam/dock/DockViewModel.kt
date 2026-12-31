@@ -215,13 +215,30 @@ class DockViewModel(
 
     fun send() {
         val translated = state.results[state.engine] ?: return
-        if (state.mode != Mode.Preview || sending) return
+        if (state.mode == Mode.Preview) keep(state.text.trim(), translated)
+    }
+
+    /**
+     * Sends what is written, without a translation. The server wants one, so it gets the same text twice, which is
+     * shown once.
+     */
+    fun sendAsIs() {
+        sync()
+        val written = state.text.trim()
+        if (state.mode == Mode.Typing && written.isNotEmpty() && written.length <= MAX_TEXT) keep(written, written)
+    }
+
+    private fun keep(
+        original: String,
+        translated: String,
+    ) {
+        if (sending) return
         sending = true
         val row =
             UnsentRow(
                 newId(),
                 now().toDouble(),
-                state.text.trim(),
+                original,
                 translated,
                 state.engine.id,
                 if (state.voice) "voice" else "typed",

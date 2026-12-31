@@ -134,6 +134,10 @@ From the tap on "Bitir" until the text is there, with A4. Burak found on 30 Dece
 
 - Asked for after the review fixes: my own messages show one check mark once the server has them, two once the other one has seen them. The web app does the same.
 
+**Sending without a translation**
+
+- Asked for by Burak, for replies such as a lone emoji. The writing box has "Çevirmeden gönder" / "So senden" beside the translate button, and a text without letters (emoji, numbers) just has "Gönder" / "Senden". The server wants a translation, so both fields get the same text, and such a message is shown once and can't be rated. No server change. The web app does the same.
+
 ## Open for Burak
 
 - The A5 phone test in its pull request.

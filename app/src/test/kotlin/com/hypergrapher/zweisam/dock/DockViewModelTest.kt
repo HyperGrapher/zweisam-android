@@ -98,6 +98,19 @@ class DockViewModelTest {
     }
 
     @Test
+    fun `without a translation, the same text goes out twice and nobody is asked`() {
+        val model = model()
+        model.type(" ❤️ ")
+        model.sendAsIs()
+        model.sendAsIs()
+        waitUntil { model.state.mode == Mode.Idle }
+        val row = unsent().single()
+        assertEquals("❤️" to "❤️", row.original to row.translated)
+        assertEquals(0, backend.asked.size)
+        assertEquals("", model.field.text.toString())
+    }
+
+    @Test
     fun `an unfinished text is there after the app was closed`() {
         model().type("Yarın")
         assertEquals("Yarın", model().field.text.toString())

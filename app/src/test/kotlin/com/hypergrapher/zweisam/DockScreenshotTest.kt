@@ -66,6 +66,8 @@ class DockScreenshotTest {
 
     @Test fun typing() = shoot("dock-typing") { Chat(typing) }
 
+    @Test fun typingEmoji() = shoot("dock-typing-emoji") { Chat(DockState(Mode.Typing, "❤️❤️")) }
+
     @Test fun typingKeyboard() = shoot("dock-typing-keyboard") { Short { Chat(typing) } }
 
     @Test fun typingLong() = shoot("dock-typing-long") { Chat(DockState(Mode.Typing, long)) }
