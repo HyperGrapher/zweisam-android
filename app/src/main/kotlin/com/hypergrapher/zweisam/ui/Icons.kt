@@ -40,6 +40,7 @@ object Icons {
     val Mic =
         icon("M12 2a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3z", "M5 11a7 7 0 0 0 14 0M12 18v4")
     val Check = icon("m5 13 4 4L19 7")
+    val Checks = icon("m2 12 5 5L17 7", "m12 16 1 1L23 7")
     val Pen = icon("M4 20h4L19 9l-4-4L4 16z")
     val Send = icon("M21 3 10 14M21 3l-7 18-4-7-7-4z")
     val Grow = icon("M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7")

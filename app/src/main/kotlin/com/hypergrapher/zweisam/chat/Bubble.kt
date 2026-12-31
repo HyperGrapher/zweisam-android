@@ -200,6 +200,15 @@ fun Bubble(
                             fontFeatureSettings = "tnum",
                         ),
                 )
+                // One check mark once the server has it, two once the other one has seen it. One without an id is
+                // still on its way.
+                if (mine && !waiting && message.id.isNotEmpty()) {
+                    if (message.readAt == null) {
+                        Icon(Icons.Check, t.sent, Modifier.size(15.dp), ink.copy(alpha = 0.65f))
+                    } else {
+                        Icon(Icons.Checks, t.seen, Modifier.size(17.dp), ink)
+                    }
+                }
             }
         }
         if (!mine && !joinedBelow) {

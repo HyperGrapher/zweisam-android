@@ -73,6 +73,8 @@ data class Copy(
     val copyByHand: String,
     val send: String,
     val sent: String,
+    /** The other one has seen it. */
+    val seen: String,
     val loading: String,
     val offline: String,
     /** The web app gets these two from the browser. */
@@ -247,6 +249,7 @@ private val turkish =
         copyByHand = "Metin seçili, şimdi elle kopyala",
         send = "Gönder",
         sent = "Gönderildi",
+        seen = "Okundu",
         loading = "Yükleniyor",
         today = "Bugün",
         yesterday = "Dün",
@@ -399,6 +402,7 @@ private val german =
         copyByHand = "Text ist markiert, jetzt von Hand kopieren",
         send = "Senden",
         sent = "Gesendet",
+        seen = "Gelesen",
         loading = "Wird geladen",
         today = "Heute",
         yesterday = "Gestern",

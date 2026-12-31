@@ -130,6 +130,10 @@ From the tap on "Bitir" until the text is there, with A4. Burak found on 30 Dece
 - A Convex token is renewed about once a day. The app reads its lifetime, so it works before and after the web app's change to 25 hours.
 - Not tried: a full phone, a key store that fails, and replacing a dead connection with the real library.
 
+**Sent and seen**
+
+- Asked for after the review fixes: my own messages show one check mark once the server has them, two once the other one has seen them. The web app does the same.
+
 ## Open for Burak
 
 - The A5 phone test in its pull request.
