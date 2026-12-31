@@ -210,12 +210,15 @@ class AndroidEightTest {
         rule.onNodeWithText(t.add).performClick()
         rule.onNodeWithContentDescription(t.turkish).performTextInput("aşkım")
         rule.onNodeWithContentDescription(t.german).performTextInput("mein Schatz")
-        // With the keyboard up, the button has to be within reach.
-        rule.waitForIdle()
+        // With the keyboard up, the button has to be within reach. The keyboard takes a moment to come up, which the
+        // test's clock doesn't see, so it is looked for until it is there.
+        rule.waitUntil(30_000) {
+            runCatching {
+                rule.onNodeWithText(t.save).performScrollTo().assertIsDisplayed()
+            }.isSuccess
+        }
         rule
             .onNodeWithText(t.save)
-            .performScrollTo()
-            .assertIsDisplayed()
             .assertIsEnabled()
             // Not by a touch at a place: the sheet may still be moving with the keyboard.
             .performSemanticsAction(SemanticsActions.OnClick)
