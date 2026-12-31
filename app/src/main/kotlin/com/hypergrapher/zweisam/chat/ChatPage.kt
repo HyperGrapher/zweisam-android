@@ -80,10 +80,13 @@ import com.hypergrapher.zweisam.ui.LocalCopy
 import com.hypergrapher.zweisam.ui.Logo
 import com.hypergrapher.zweisam.ui.OutlineButton
 import com.hypergrapher.zweisam.ui.PrimaryButton
+import com.hypergrapher.zweisam.ui.Toast
 import com.hypergrapher.zweisam.ui.WarnNote
 import com.hypergrapher.zweisam.ui.Zweisam
 import com.hypergrapher.zweisam.ui.glow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.merge
 import java.time.LocalDate
 
 @Composable
@@ -97,20 +100,19 @@ fun ChatPage(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val speech by voice.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    // Where the text goes that is said after the system has asked.
-    var target by remember { mutableStateOf<Selection?>(null) }
     val ask =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
             val activity = context.findActivity()
             if (allowed) {
-                voice.talk(target)
+                // Where the text goes was noted before the system asked.
+                voice.talk(voice.target)
             } else if (activity?.shouldShowRequestPermissionRationale(MICROPHONE) == false) {
                 // Refused for good: the system won't ask again.
                 voice.microphoneBlocked()
             }
         }
     val talk = { at: Selection? ->
-        target = at
+        voice.target = at
         if (context.checkSelfPermission(MICROPHONE) == PackageManager.PERMISSION_GRANTED) {
             voice.talk(at)
         } else {
@@ -127,6 +129,14 @@ fun ChatPage(
         if (discarded != null) {
             delay(UNDO_MS)
             discarded = null
+        }
+    }
+    var notSaved by remember { mutableStateOf(false) }
+    LaunchedEffect(viewModel, writing) {
+        merge(viewModel.notSaved, writing.notSaved).collectLatest {
+            notSaved = true
+            delay(UNDO_MS)
+            notSaved = false
         }
     }
     val events =
@@ -151,7 +161,7 @@ fun ChatPage(
             SpeechEvents(
                 finish = voice::finishTalking,
                 cancel = voice::cancel,
-                talk = { talk(target) },
+                talk = { talk(voice.target) },
                 download = voice::download,
                 keepWriting = {
                     voice.close()
@@ -187,6 +197,7 @@ fun ChatPage(
                     },
                 speech = speech,
                 speechEvents = speechEvents,
+                notSaved = notSaved,
             ),
     )
 }
@@ -216,6 +227,8 @@ class DockUi(
     val undo: (() -> Unit)? = null,
     val speech: SpeechState = SpeechState.Off,
     val speechEvents: SpeechEvents = SpeechEvents(),
+    /** Something didn't get through. */
+    val notSaved: Boolean = false,
 )
 
 private const val MICROPHONE = Manifest.permission.RECORD_AUDIO
@@ -307,6 +320,9 @@ fun ChatScreen(
                             val read = if (editing) NOTHING_READ else onRead
                             MessageList(state, me, today, opened, onLoadOlder, read, onRate, waiting)
                         }
+                    }
+                    if (dock?.notSaved == true) {
+                        Box(Modifier.align(Alignment.TopCenter).padding(top = 10.dp)) { Toast(t.notSaved) }
                     }
                     dock?.undo?.let {
                         Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp)) { Discarded(it) }

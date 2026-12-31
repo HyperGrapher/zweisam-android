@@ -291,7 +291,7 @@ private fun Recovered(
     events: SpeechEvents,
 ) {
     val t = LocalCopy.current
-    Title(t.recordingKept)
+    Title(if (state.failed) t.writingFailed else t.recordingKept)
     Text(t.recordingKeptText(clock(state.seconds)), style = muted())
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
         OutlineButton(t.delete, events.dropRecovered)

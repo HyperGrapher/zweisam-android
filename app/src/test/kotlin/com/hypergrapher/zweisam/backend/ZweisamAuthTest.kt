@@ -21,6 +21,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.IOException
+import java.util.Base64
 
 private const val MINUTE = 60_000L
 
@@ -35,6 +36,9 @@ class ZweisamAuthTest {
     private val inFront = MutableStateFlow(true)
     private val asked = mutableListOf<String>()
     private val tokens = mutableListOf<String?>()
+
+    /** Goes on while the phone sleeps, when the timers don't. */
+    private var slept = 0L
     private var answer: () -> Grant = { Grant(Person.Burak, "token-${asked.size}") }
 
     private fun TestScope.auth() =
@@ -49,7 +53,7 @@ class ZweisamAuthTest {
             backgroundScope,
             online,
             inFront,
-        )
+        ) { testScheduler.currentTime + slept }
 
     /** The store works on a real thread, so virtual time alone doesn't bring its answers. */
     private fun TestScope.settle() =
@@ -118,5 +122,47 @@ class ZweisamAuthTest {
             inFront.value = true
             settle()
             assertEquals(2, asked.size)
+        }
+
+    private fun token(seconds: Long): String {
+        val body = """{"iat":1000,"exp":${1000 + seconds}}"""
+        return "a.${Base64.getUrlEncoder().withoutPadding().encodeToString(body.toByteArray())}.b"
+    }
+
+    @Test
+    fun `a day-long token is renewed after a day, a short one before it ends`() {
+        assertEquals(24 * 60 * MINUTE, renewAfter(token(25 * 60 * 60)))
+        assertEquals(8 * MINUTE, renewAfter(token(600)))
+        assertEquals(8 * MINUTE, renewAfter("not a token"))
+    }
+
+    @Test
+    fun `after sleeping past it, the token is renewed as soon as somebody looks`() =
+        runTest {
+            answer = { Grant(Person.Burak, token(25 * 60 * 60)) }
+            signedIn()
+            inFront.value = false
+            settle()
+            slept = 25 * 60 * MINUTE
+            inFront.value = true
+            settle()
+            assertEquals(2, asked.size)
+        }
+
+    @Test
+    fun `a returning network ends the pause`() =
+        runTest {
+            sessions.signIn(Person.Burak, "first")
+            online.value = false
+            answer = { if (online.value) Grant(Person.Burak, "token") else throw IOException() }
+            val login = async { auth().loginFromCache(tokens::add) }
+            settle()
+            advanceTimeBy(20_000)
+            settle()
+            val before = asked.size
+            online.value = true
+            settle()
+            assertEquals(before + 1, asked.size)
+            assertTrue(login.await().isSuccess)
         }
 }

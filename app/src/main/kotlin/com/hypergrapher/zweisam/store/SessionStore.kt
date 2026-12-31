@@ -1,6 +1,7 @@
 package com.hypergrapher.zweisam.store
 
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
 import android.util.Base64
@@ -14,7 +15,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.security.GeneralSecurityException
 import java.security.KeyStore
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -32,6 +35,12 @@ interface Seal {
     /** Throws if the key is gone or doesn't fit. */
     fun open(sealed: String): String
 }
+
+private const val TRIES = 3
+private const val TRY_AGAIN_MS = 300L
+
+/** There is no key under the name. */
+class KeyGone : GeneralSecurityException()
 
 /**
  * Who is signed in, and the session. Two lines in one file, so that one never exists without the other: the person as
@@ -63,15 +72,33 @@ class SessionStore(
     suspend fun read(): String? =
         locked {
             if (state.value == null) return@locked null
-            session ?: try {
-                lines()?.let { seal.open(it.second) }?.also { session = it }
-            } catch (_: Exception) {
-                null
-            } ?: run {
+            session ?: opened()?.also { session = it } ?: run {
                 clear()
                 null
             }
         }
+
+    /**
+     * The key store of older phones can fail once and work a moment later, and signing out would lose what was not
+     * sent. So it is asked three times, unless it says that the key is gone or doesn't fit.
+     */
+    private fun opened(): String? {
+        repeat(TRIES) { attempt ->
+            if (attempt > 0) Thread.sleep(TRY_AGAIN_MS)
+            try {
+                lines()?.let { return seal.open(it.second) }
+            } catch (_: AEADBadTagException) {
+                return null
+            } catch (_: KeyPermanentlyInvalidatedException) {
+                return null
+            } catch (_: KeyGone) {
+                return null
+            } catch (_: Exception) {
+                // Once more.
+            }
+        }
+        return null
+    }
 
     /** A renewed session. Not if somebody signed out, or in again, while it was on its way. */
     suspend fun renew(
@@ -134,13 +161,16 @@ class KeystoreSeal : Seal {
     override fun open(sealed: String): String {
         val bytes = Base64.decode(sealed, Base64.NO_WRAP)
         val cipher = Cipher.getInstance(AES)
-        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, bytes, 0, IV_BYTES))
+        // Never a new key here: it could not open this.
+        cipher.init(Cipher.DECRYPT_MODE, existing() ?: throw KeyGone(), GCMParameterSpec(TAG_BITS, bytes, 0, IV_BYTES))
         return cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES).decodeToString()
     }
 
+    private fun existing(): SecretKey? =
+        KeyStore.getInstance(STORE).apply { load(null) }.getKey(NAME, null) as? SecretKey
+
     private fun key(): SecretKey {
-        val store = KeyStore.getInstance(STORE).apply { load(null) }
-        (store.getKey(NAME, null) as? SecretKey)?.let { return it }
+        existing()?.let { return it }
         val spec =
             KeyGenParameterSpec
                 .Builder(NAME, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)

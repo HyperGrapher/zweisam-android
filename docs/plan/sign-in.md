@@ -2,14 +2,14 @@
 
 Same two people, same passwords, no registration.
 
-The web app keeps a session in a cookie and gives the browser 10-minute tokens for Convex, through functions that only its own pages can call. The Android app can't use those. So the web app gets two addresses, in [web-changes.md](../prompts/web-changes.md):
+The web app keeps a session in a cookie and gives the browser tokens for Convex, through functions that only its own pages can call. The Android app can't use those. So the web app gets two addresses, in [web-changes.md](../prompts/web-changes.md):
 
 | Address | Send | Answer |
 |---|---|---|
 | `POST /api/app/sign-in` | JSON `{ email, password }` | 200 `{ person, session, token }`. 401 `{ reason: "wrong" }`. 429 `{ reason: "locked" }`. 400 or 503 `{ reason: "failed" }` |
 | `POST /api/app/token` | header `Authorization: Bearer <session>` | 200 `{ person, token, session? }`. 401 `{ reason: "signed_out" }` |
 
-- `token` is for Convex and lasts 10 minutes.
+- `token` is for Convex and lasts 25 hours.
 - `session` lasts 90 days. When it is older than 7 days, the answer has a new one. Store it.
 - A new password ends the session, on this phone too.
 - The limit of 5 wrong tries is the web app's. Both count together.
@@ -28,7 +28,7 @@ The web app keeps a session in a cookie and gives the browser 10-minute tokens f
 
 Use `ConvexClientWithAuth` with the class below. The sign-in page calls `/api/app/sign-in`, stores the session and then calls `client.loginFromCache()`. App start with a stored session calls only `loginFromCache()`.
 
-It asks for a new token after 8 minutes, before the old one ends. Otherwise the connection breaks every 10 minutes and takes a running translation with it. While the app is in the background it asks for nothing.
+It asks for a new token an hour before the old one ends, so about once a day; a short one after four fifths of its time. The age counts also while the phone sleeps. While the app is in the background it asks for nothing.
 
 It compiles with 0.9.0 and was tried with the library's stand-in: it renews early and stores a new session, waits without a network and stays signed in, signs out on a 401, and asks for nothing in the background. Write these four cases as tests again.
 
@@ -63,7 +63,7 @@ interface SessionStore {
 }
 
 /**
- * Gives Convex its 10-minute tokens. The sign-in screen stores the session first and then calls
+ * Gives Convex its tokens. The sign-in screen stores the session first and then calls
  * `client.loginFromCache()`, so there is no other way in.
  */
 class ZweisamAuth(

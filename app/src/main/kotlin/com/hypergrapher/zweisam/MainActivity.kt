@@ -28,6 +28,7 @@ import com.hypergrapher.zweisam.chat.ChatViewModel
 import com.hypergrapher.zweisam.chat.rememberClick
 import com.hypergrapher.zweisam.crash.CrashScreen
 import com.hypergrapher.zweisam.dock.DockViewModel
+import com.hypergrapher.zweisam.dock.Mode
 import com.hypergrapher.zweisam.notify.NotifyAsk
 import com.hypergrapher.zweisam.notify.OPEN_CHAT
 import com.hypergrapher.zweisam.notify.rememberNotifying
@@ -174,8 +175,10 @@ private fun Conversation(
         for (tap in container.openChat) at = At.Chat
     }
     // While the conversation is on screen, a new message needs no notification.
-    LaunchedEffect(at, lifecycle) {
-        if (at != At.Chat) return@LaunchedEffect
+    // The full-height editor covers it, so then a notification has to tell.
+    val covered = writing.state.mode == Mode.Typing && writing.state.full
+    LaunchedEffect(at, lifecycle, covered) {
+        if (at != At.Chat || covered) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             try {
                 container.chatOnScreen = true

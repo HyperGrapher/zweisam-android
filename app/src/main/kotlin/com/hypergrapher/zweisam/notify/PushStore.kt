@@ -2,9 +2,11 @@ package com.hypergrapher.zweisam.notify
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -72,4 +74,4 @@ class PushStore(
 }
 
 /** Once per app: a second one for the same file throws. */
-private val Context.pushData by preferencesDataStore("push")
+private val Context.pushData by preferencesDataStore("push", ReplaceFileCorruptionHandler { emptyPreferences() })

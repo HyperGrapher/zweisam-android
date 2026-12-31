@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.flowOf
 
 /** A backend that does nothing until a test says so. */
 open class FakeBackend : ChatBackend {
-    override val connected: Flow<Boolean> = flowOf(true)
+    override val connected: Flow<Boolean> = MutableStateFlow(true)
 
     override val ready = MutableStateFlow(true)
 

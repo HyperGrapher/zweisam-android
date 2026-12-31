@@ -21,6 +21,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -151,5 +152,26 @@ class DockViewModelTest {
         assertEquals(Mode.Typing to false, model.state.mode to model.state.full)
         model.back()
         assertEquals(Mode.Idle to "Merhaba", model.state.mode to model.state.text)
+    }
+
+    @Test
+    fun `a message the phone can't keep stays in the dock, and that is said`() {
+        val model = model()
+        var told = 0
+        model.viewModelScope.launch { model.notSaved.collect { told++ } }
+        model.type("Merhaba")
+        model.translate()
+        backend.asked
+            .single()
+            .answer
+            .complete(Translation("Hallo", "gemma"))
+        // As when the storage is full: every new row is refused.
+        database.openHelper.writableDatabase.execSQL(
+            "CREATE TRIGGER full BEFORE INSERT ON outbox BEGIN SELECT RAISE(ABORT, 'full'); END",
+        )
+        model.send()
+        waitUntil { told == 1 }
+        assertEquals(Mode.Preview, model.state.mode)
+        assertEquals("Merhaba", model.field.text.toString())
     }
 }

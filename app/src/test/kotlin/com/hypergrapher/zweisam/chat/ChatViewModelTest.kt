@@ -19,6 +19,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -99,6 +100,33 @@ class ChatViewModelTest {
         answers.value = answer(4, 1, done = true)
         waitUntil { model.state.value?.waiting == emptySet<String>() }
         assertEquals(listOf("m4", "m3", "m2", "m1"), shown())
+        model.viewModelScope.cancel()
+    }
+
+    @Test
+    fun `a message that is on its way for long doesn't look sent`() {
+        val clock = TestCoroutineScheduler()
+        Dispatchers.setMain(UnconfinedTestDispatcher(clock))
+        val unsent = MutableStateFlow(listOf(UnsentRow("m9", 0.0, "a", "b", "gemma", "typed").toRow(Person.Susi)))
+        val model =
+            ChatViewModel(
+                MessageStore(database),
+                flowOf(backend),
+                flowOf(true),
+                Dispatchers.Unconfined,
+                unsent,
+                now = { clock.currentTime },
+            )
+        model.viewModelScope.launch { model.state.collect {} }
+        waitUntil {
+            model.state.value
+                ?.messages
+                ?.any { it.clientId == "m9" } == true
+        }
+        assertEquals(emptySet<String>(), model.state.value?.waiting)
+
+        clock.advanceTimeBy(LATE_AFTER_MS + 1)
+        waitUntil { model.state.value?.waiting == setOf("m9") }
         model.viewModelScope.cancel()
     }
 }
