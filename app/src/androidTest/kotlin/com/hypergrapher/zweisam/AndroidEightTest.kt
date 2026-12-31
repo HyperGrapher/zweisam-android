@@ -58,6 +58,7 @@ import org.junit.Test
 import org.unifiedpush.android.connector.UnifiedPush
 import org.unifiedpush.android.connector.keys.DefaultKeyManager
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -295,12 +296,7 @@ class AndroidEightTest {
             // The native library knocks at Convex's door, so all of it works on this Android.
             rule.waitUntil(30_000) { web.convexWasCalled }
             val secrets = listOf(FakeWebApp.PASSWORD, FakeWebApp.SESSION, FakeWebApp.TOKEN)
-            val leaks =
-                app.dataDir
-                    .walk()
-                    .filter { it.isFile }
-                    .filter { file -> secrets.any { it in file.readText() } }
-            assertEquals(emptyList<File>(), leaks.toList())
+            assertEquals(emptyList<File>(), filesWith(secrets))
 
             // Opened again while the web app doesn't answer: still the conversation.
             activity?.close()
@@ -384,13 +380,30 @@ class AndroidEightTest {
 
         runBlocking { app.container.sessions.signOut() }
         rule.waitFor(t.signInTitle)
-        val leaks =
-            app.dataDir
-                .walk()
-                .filter { it.isFile }
-                .filter { FakeChat.SECRET in it.readText() }
-        assertEquals(emptyList<File>(), leaks.toList())
+        assertEquals(emptyList<File>(), filesWith(listOf(FakeChat.SECRET)))
     }
+
+    /**
+     * The app's files that hold one of [secrets]. The app goes on saving meanwhile, so a file can be gone by the time
+     * it is read, and then all of them are looked through again.
+     */
+    private fun filesWith(secrets: List<String>): List<File> {
+        repeat(SCANS - 1) {
+            try {
+                return scan(secrets)
+            } catch (_: FileNotFoundException) {
+                Thread.sleep(200)
+            }
+        }
+        return scan(secrets)
+    }
+
+    private fun scan(secrets: List<String>) =
+        app.dataDir
+            .walk()
+            .filter { it.isFile }
+            .filter { file -> secrets.any { it in file.readText() } }
+            .toList()
 
     /** Files of the right size with nothing useful in them. The engine has to refuse them without a crash. */
     private fun damageTheModel() {
@@ -458,6 +471,7 @@ class AndroidEightTest {
 
     private companion object {
         const val MOST_MB = 300
+        const val SCANS = 5
 
         /** From the web app's `public/asr/clips/README.md`. */
         const val SENTENCE = "Bazı festivaller küçük çocuklu aileler için özel kamp alanlarına sahiptir."
