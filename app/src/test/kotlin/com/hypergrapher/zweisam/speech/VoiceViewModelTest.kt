@@ -181,8 +181,21 @@ class VoiceViewModelTest {
         val model = model()
         model.record()
         model.finishTalking()
-        waitUntil { model.state.value is SpeechState.Problem }
+        waitUntil { model.state.value is SpeechState.Recovered }
+        assertTrue((model.state.value as SpeechState.Recovered).failed)
         assertTrue(recording.exists())
+
+        // The microphone doesn't record over it.
+        val kept = recording.length()
+        model.close()
+        model.talk()
+        assertTrue(model.state.value is SpeechState.Recovered)
+        assertEquals(kept, recording.length())
+
+        // And another failure doesn't mark it as the one that closed the app.
+        model.writeRecovered()
+        waitUntil { (model.state.value as? SpeechState.Recovered)?.failed == true }
+        assertFalse(tried.exists())
 
         recognition.fails = false
         val next = model()

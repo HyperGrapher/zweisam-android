@@ -1,6 +1,7 @@
 package com.hypergrapher.zweisam
 
 import android.content.Context
+import android.os.SystemClock
 import coil3.SingletonImageLoader
 import com.hypergrapher.zweisam.asr.Lang
 import com.hypergrapher.zweisam.asr.ModelStore
@@ -11,6 +12,7 @@ import com.hypergrapher.zweisam.backend.Backend
 import com.hypergrapher.zweisam.backend.ChatBackend
 import com.hypergrapher.zweisam.backend.WebApi
 import com.hypergrapher.zweisam.backend.ZweisamAuth
+import com.hypergrapher.zweisam.backend.afterAway
 import com.hypergrapher.zweisam.backend.inFront
 import com.hypergrapher.zweisam.backend.online
 import com.hypergrapher.zweisam.crash.CrashReport
@@ -29,15 +31,28 @@ import com.hypergrapher.zweisam.store.SessionStore
 import dev.convex.android.ConvexClientWithAuth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
+import java.io.File
 import java.util.concurrent.TimeUnit
+
+/** Not in the cache, which Android empties when storage is low. The version before kept it there. */
+private fun recordingFile(context: Context): File {
+    val file = context.noBackupFilesDir.resolve("recording.pcm")
+    for (name in listOf(file.name, file.name + ".tried")) {
+        val old = context.cacheDir.resolve(name)
+        if (old.exists()) old.renameTo(context.noBackupFilesDir.resolve(name))
+    }
+    return file
+}
 
 /** Makes everything that lives as long as the app, once. The only place that does. */
 class AppContainer(
@@ -55,7 +70,7 @@ class AppContainer(
     val addressMissing = webUrl.isEmpty() || convexUrl.isEmpty()
     val crashReport = CrashReport(context)
     val engine = SpeechEngine()
-    val recorder = Recorder(PhoneMicrophone(context), context.cacheDir.resolve("recording.pcm"))
+    val recorder = Recorder(PhoneMicrophone(context), recordingFile(context))
 
     private val stores = mutableMapOf<Lang, ModelStore>()
 
@@ -116,11 +131,31 @@ class AppContainer(
     fun start() {
         if (convexUrl.isEmpty() || fakeChat != null) return
         scope.launch {
-            val auth = ZweisamAuth(web, sessions, scope, online, inFront())
-            val backend = Backend(context, ConvexClientWithAuth(convexUrl, auth, scope), sessions)
-            chatState.value = backend
-            backend.stayConnected()
+            val front = inFront()
+            var now = connect(front)
+            afterAway(front, SystemClock::elapsedRealtime) {
+                // A connection that still answers is kept, with what is on its way over it.
+                if (sessions.signedIn.value == null || now.backend.alive()) return@afterAway
+                val old = now
+                now = connect(front)
+                old.job.cancel()
+                old.auth.stop()
+                old.backend.close()
+            }
         }
+    }
+
+    private class Connection(
+        val backend: Backend,
+        val auth: ZweisamAuth,
+        val job: Job,
+    )
+
+    private fun connect(front: Flow<Boolean>): Connection {
+        val auth = ZweisamAuth(web, sessions, scope, online, front)
+        val backend = Backend(context, ConvexClientWithAuth(convexUrl, auth, scope), sessions)
+        chatState.value = backend
+        return Connection(backend, auth, scope.launch { backend.stayConnected() })
     }
 
     fun signOut() {

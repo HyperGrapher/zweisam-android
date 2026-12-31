@@ -117,6 +117,8 @@ fun WordForm(
     onSave: (tr: String, de: String, note: String) -> Unit,
     onDelete: () -> Unit,
     onCancel: () -> Unit,
+    /** On its way to the server. */
+    busy: Boolean = false,
 ) {
     val t = LocalCopy.current
     val tr = remember { TextFieldState(phrase?.tr.orEmpty()) }
@@ -134,6 +136,7 @@ fun WordForm(
             { onSave(tr.text.toString(), de.text.toString(), note.text.toString()) },
             Modifier.weight(1f),
             enabled = complete,
+            busy = busy,
         )
     }
 }

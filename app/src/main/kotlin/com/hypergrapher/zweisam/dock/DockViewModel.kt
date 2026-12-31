@@ -13,12 +13,15 @@ import androidx.lifecycle.viewModelScope
 import com.hypergrapher.zweisam.backend.ChatBackend
 import com.hypergrapher.zweisam.backend.Progress
 import com.hypergrapher.zweisam.backend.Translation
+import com.hypergrapher.zweisam.backend.answered
 import com.hypergrapher.zweisam.store.Draft
 import com.hypergrapher.zweisam.store.Drafts
 import com.hypergrapher.zweisam.store.Outbox
 import com.hypergrapher.zweisam.store.UnsentRow
+import com.hypergrapher.zweisam.store.saved
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filter
@@ -28,6 +31,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
@@ -66,7 +70,14 @@ class DockViewModel(
 
     private val backend = MutableStateFlow<ChatBackend?>(null)
     private val network = MutableStateFlow(true)
-    private var saved: Engine? = null
+
+    /** As the server has it. */
+    private var stored: Engine? = null
+
+    private val failed = Channel<Unit>(Channel.CONFLATED)
+
+    /** The message didn't fit on the phone, or the chosen translator didn't reach the server. */
+    val notSaved: Flow<Unit> = failed.receiveAsFlow()
     private var progressJob: Job? = null
     private var sending = false
 
@@ -77,17 +88,18 @@ class DockViewModel(
         viewModelScope.launch { backends.filterNotNull().collect { backend.value = it } }
         viewModelScope.launch { online.collect { network.value = it } }
         viewModelScope.launch {
-            val kept = drafts.read()
+            var kept = Draft()
+            saved { kept = drafts.read() }
             if (kept.text.isNotEmpty() && field.text.isEmpty()) dispatch(DockAction.Restore(kept.text, kept.voice))
             draft.value = Draft(state.text, state.voice)
-            draft.filterNotNull().collect { drafts.save(it) }
+            draft.filterNotNull().collect { saved { drafts.save(it) } }
         }
         viewModelScope.launch { snapshotFlow { field.text.toString() }.collect { dispatch(DockAction.Edit(it)) } }
         // Every tap on the switch is saved, and the settings change it as well.
         viewModelScope.launch {
             backend.filterNotNull().flatMapLatest { it.engine() }.collect { id ->
                 Engine.of(id)?.let {
-                    saved = it
+                    stored = it
                     dispatch(DockAction.Prefer(it))
                 }
             }
@@ -217,8 +229,8 @@ class DockViewModel(
         // First kept, then cleared, so that nothing is lost in between.
         viewModelScope.launch {
             try {
-                outbox.add(row)
-                dispatch(DockAction.Discard)
+                // The text stays where it is if the phone can't keep the message.
+                if (saved { outbox.add(row) }) dispatch(DockAction.Discard) else failed.trySend(Unit)
             } finally {
                 sending = false
             }
@@ -272,13 +284,15 @@ class DockViewModel(
         direction: String,
         avoid: String? = null,
     ): Translation? {
-        val backend = backend.value ?: return null
+        val asked = backend.value ?: return null
         if (!network.value) return null
         return try {
             withTimeoutOrNull(PATIENCE_MS) {
                 merge(
-                    flow<Translation?> { emit(backend.translate(text, engine.id, jobId, direction, avoid)) },
+                    flow<Translation?> { emit(asked.translate(text, engine.id, jobId, direction, avoid)) },
                     network.filter { !it }.map { null },
+                    // The connection was replaced, and the old one won't answer any more.
+                    backend.filter { it !== asked }.map { null },
                 ).first()
             }
         } catch (e: CancellationException) {
@@ -289,15 +303,11 @@ class DockViewModel(
     }
 
     private fun remember(engine: Engine) {
+        dispatch(DockAction.Prefer(engine))
         val backend = backend.value ?: return
-        if (engine == saved) return
+        if (engine == stored) return
         viewModelScope.launch {
-            try {
-                backend.setEngine(engine.id)
-            } catch (e: Exception) {
-                // Only a convenience.
-                if (e is CancellationException) throw e
-            }
+            if (!answered { backend.setEngine(engine.id) }) failed.trySend(Unit)
         }
     }
 

@@ -59,7 +59,7 @@ The web app measures the same clip the same way, so the numbers can be compared.
 - `AudioRecord`, 16 kHz, mono, 16 bit, source `VOICE_RECOGNITION`. If that doesn't open, `MIC`. Divide by 32,768 for the engine.
 - Its own thread with audio priority. 40 ms at a time for the loudness bars, one second at a time for the engine. The formula for the bars is `loudness` in the web app's `recorder.ts`.
 - Only silence for 2 seconds: open again with `MIC`.
-- Every second of sound is also added to `cacheDir/recording.pcm`. Delete the file when the text is in the dock, or when the person cancels.
+- Every second of sound is also added to `noBackupFilesDir/recording.pcm`. Delete the file when the text is in the dock, or when the person cancels.
 - **Next start with that file:** show `a4/recovered`. "Yazıya dök" writes it down with one thread. If the app closed again while doing that, delete the file and don't ask a third time.
 - It ends, and keeps everything said: after 5 minutes, when the app leaves the screen, when another page opens, and when the phone takes away the audio focus, for example for a call. Ask for `AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE` at the start.
 - 0.2 seconds more after "Bitir".

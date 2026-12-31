@@ -40,6 +40,8 @@ data class DockState(
     val full: Boolean = false,
     /** Whose translation is shown or asked for. */
     val engine: Engine = Engine.Gemma,
+    /** The one chosen in the settings. Every new text starts with it. */
+    val saved: Engine = Engine.Gemma,
     /** Finished translations of exactly this text. */
     val results: Map<Engine, String> = emptyMap(),
     /** Requests we still want an answer to. Any other answer is ignored. */
@@ -180,7 +182,7 @@ fun reduce(
         }
 
         DockAction.Discard -> {
-            DockState(engine = state.engine)
+            DockState(engine = state.saved, saved = state.saved)
         }
 
         is DockAction.Restore -> {
@@ -196,7 +198,14 @@ fun reduce(
             val text = action.at?.let { insert(state.text, action.text, it).text } ?: action.text
             state
                 .changed()
-                .copy(mode = Mode.Typing, text = text, voice = true, full = state.full || isLong(text))
+                .copy(
+                    engine = state.saved,
+                    mode = Mode.Typing,
+                    text = text,
+                    voice = true,
+                    full =
+                        state.full || isLong(text),
+                )
         }
 
         is DockAction.Edit -> {
@@ -204,7 +213,12 @@ fun reduce(
                 state
             } else {
                 // An emptied box starts from the beginning.
-                state.changed().copy(text = action.text, voice = state.voice && action.text.isNotEmpty())
+                state.changed().copy(
+                    engine = state.saved,
+                    text = action.text,
+                    voice =
+                        state.voice && action.text.isNotEmpty(),
+                )
             }
         }
 
@@ -217,8 +231,9 @@ fun reduce(
         }
 
         is DockAction.Prefer -> {
-            // Only before there is something to look at.
-            if (state.mode == Mode.Idle || state.mode == Mode.Typing) state.copy(engine = action.engine) else state
+            // What is shown only changes before there is something to look at.
+            val before = state.mode == Mode.Idle || state.mode == Mode.Typing
+            state.copy(engine = if (before) action.engine else state.engine, saved = action.engine)
         }
 
         is DockAction.Request -> {

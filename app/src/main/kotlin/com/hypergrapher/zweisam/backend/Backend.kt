@@ -4,6 +4,7 @@ import android.content.Context
 import com.hypergrapher.zweisam.notify.Address
 import com.hypergrapher.zweisam.store.SessionStore
 import dev.convex.android.AuthState
+import dev.convex.android.ConvexClient
 import dev.convex.android.ConvexClientWithAuth
 import dev.convex.android.WebSocketState
 import kotlinx.coroutines.CancellationException
@@ -15,12 +16,16 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.UUID
 
 private const val AGAIN_MS = 5000L
+private const val PROBE_MS = 3000L
 
 /** The web app's Convex backend. One function for each of its functions, see `docs/plan/backend.md`. */
 class Backend(
@@ -41,6 +46,29 @@ class Backend(
             }
         }
     }
+
+    /**
+     * Whether the server still answers. It is asked something it can't have answered before, so what the library keeps
+     * doesn't count.
+     */
+    suspend fun alive(): Boolean =
+        withTimeoutOrNull(PROBE_MS) {
+            progress(UUID.randomUUID().toString()).first()
+            true
+        } == true
+
+    /** For a connection that is replaced. */
+    fun close() {
+        // The library has no `close`, and keeps its native client to itself. `proguard-rules.pro` keeps the name.
+        quietlyNow { (ConvexClient::class.java.getMethod("getFfiClient").invoke(client) as? AutoCloseable)?.close() }
+    }
+
+    private fun quietlyNow(block: () -> Unit) =
+        try {
+            block()
+        } catch (_: Exception) {
+            // It is thrown away anyway.
+        }
 
     private suspend fun signIn() {
         while (!quietly { client.loginFromCache() }) delay(AGAIN_MS)

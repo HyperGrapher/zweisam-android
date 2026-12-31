@@ -1,5 +1,6 @@
 package com.hypergrapher.zweisam.dock
 
+import com.hypergrapher.zweisam.dock.DockAction
 import com.hypergrapher.zweisam.dock.DockAction.Answer
 import com.hypergrapher.zweisam.dock.DockAction.Check
 import com.hypergrapher.zweisam.dock.DockAction.Checked
@@ -224,5 +225,15 @@ class DockReducerTest {
         assertEquals(false, after(heard, Edit("")).voice)
         assertEquals(false, after(heard, Discard).voice)
         assertTrue(startState("Merhaba", true).voice)
+    }
+
+    @Test
+    fun `every new text starts with the saved translator`() {
+        // DeepL is saved, and Gemma was asked for this one.
+        val once = after(Prefer(Engine.DeepL), DockAction.Edit("Merhaba"), DockAction.Request(Engine.Gemma, "1"))
+        assertEquals(Engine.Gemma, once.engine)
+        assertEquals(Engine.DeepL, once.then(DockAction.Discard).engine)
+        assertEquals(Engine.DeepL, once.then(DockAction.Edit("Merhaba canım")).engine)
+        assertEquals(Engine.DeepL, once.then(DockAction.Heard("Selam")).engine)
     }
 }

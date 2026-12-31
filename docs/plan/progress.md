@@ -122,8 +122,16 @@ From the tap on "Bitir" until the text is there, with A4. Burak found on 30 Dece
 - Checked at 1.3 times the font size: nothing is cut off. TalkBack was not tried: there is no phone here.
 - Only the phone can show that a message arrives. Susi's phone must not be locked out of the test: the messages are real.
 
+**Code review of 31 December, the medium findings**
+
+- M1 to M10 are fixed. The low findings are open.
+- After more than a minute away, the app asks the server something new. Only without an answer in 3 seconds it makes a new Convex client, so a translation that is on its way isn't cut off for nothing.
+- A kept recording is written down or deleted before a new one can start. It moved to `noBackupFilesDir`.
+- A Convex token is renewed about once a day. The app reads its lifetime, so it works before and after the web app's change to 25 hours.
+- Not tried: a full phone, a key store that fails, and replacing a dead connection with the real library.
+
 ## Open for Burak
 
 - The A5 phone test in its pull request.
 - A short phone test of the click and the rings.
-- After an hour in the pocket, a new message should show within 3 seconds. If it takes longer, the app has to make a new Convex client when it comes back, see `a2-conversation.md`.
+- After an hour in the pocket, a new message should show within 3 seconds.

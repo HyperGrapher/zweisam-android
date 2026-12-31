@@ -38,7 +38,9 @@ class SettingsViewModelTest {
 
     @Test
     fun `a word is sent without the spaces around it`() {
-        assertTrue(model(online = true).save(null, " aşkım ", "mein Schatz", "  "))
+        var closed = false
+        model(online = true).save(null, " aşkım ", "mein Schatz", "  ") { closed = true }
+        assertTrue(closed)
         assertEquals(listOf(listOf(null, "aşkım", "mein Schatz", null)), backend.saved)
     }
 
@@ -46,8 +48,10 @@ class SettingsViewModelTest {
     fun `without a connection nothing is sent, and that is said`() =
         runBlocking {
             val model = model(online = false)
-            assertFalse(model.save(null, "a", "b", ""))
-            assertFalse(model.delete(Phrase("a", "b", _id = "1")))
+            var closed = false
+            model.save(null, "a", "b", "") { closed = true }
+            model.delete(Phrase("a", "b", _id = "1")) { closed = true }
+            assertFalse("the sheet stays, with what was typed", closed)
             assertEquals(Said.NotSaved, model.said.first())
             assertTrue(backend.saved.isEmpty())
             assertTrue(backend.removed.isEmpty())
@@ -60,5 +64,24 @@ class SettingsViewModelTest {
             model.clearChats()
             assertEquals(Said.NotCleared, model.said.first())
             assertEquals(0, backend.cleared)
+        }
+
+    @Test
+    fun `with a network but without the server, nothing looks saved`() =
+        runBlocking {
+            val away =
+                object : FakeBackend() {
+                    override val connected = flowOf(false)
+                }
+            val model =
+                SettingsViewModel(Person.Burak, flowOf(away), flowOf(true)).also {
+                    this@SettingsViewModelTest.model =
+                        it
+                }
+            var closed = false
+            model.save(null, "a", "b", "") { closed = true }
+            assertFalse(closed)
+            assertEquals(Said.NotSaved, model.said.first())
+            assertTrue(away.saved.isEmpty())
         }
 }

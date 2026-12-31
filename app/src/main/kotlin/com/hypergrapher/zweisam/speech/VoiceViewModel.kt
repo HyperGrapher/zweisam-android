@@ -15,6 +15,7 @@ import com.hypergrapher.zweisam.asr.SpeechEngine
 import com.hypergrapher.zweisam.asr.SpeedTest
 import com.hypergrapher.zweisam.asr.fastest
 import com.hypergrapher.zweisam.dock.Selection
+import com.hypergrapher.zweisam.store.saved
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -79,9 +80,10 @@ sealed interface SpeechState {
         enum class What { Nothing, Blocked, Broken, Failed }
     }
 
-    /** The app closed before this recording had its text. */
+    /** A recording that has no text yet: the app closed, or writing it down [failed]. */
     data class Recovered(
         val seconds: Int,
+        val failed: Boolean = false,
     ) : SpeechState
 
     /** The screen stays on, and the back button does nothing. */
@@ -129,6 +131,9 @@ class VoiceViewModel(
     /** Marks that writing down the kept recording has been tried once. */
     private val tried = File(recorder.file.path + ".tried")
 
+    /** Where the next spoken text goes. Without a place it replaces what is there. */
+    var target: Selection? = null
+
     private var talk: Job? = null
     private var panel: Job? = null
     private var test: Job? = null
@@ -145,7 +150,7 @@ class VoiceViewModel(
 
     /** A recording without its text is offered again, once. */
     private fun recover() {
-        val seconds = (recorder.file.length() / BYTES_PER_SECOND).toInt()
+        val seconds = keptSeconds()
         when {
             seconds == 0 || tried.exists() -> discardRecording()
             else -> current.value = SpeechState.Recovered(seconds)
@@ -181,7 +186,7 @@ class VoiceViewModel(
             SpeedTest(engine).run(clip, lang).toList().fastest()?.let {
                 engine.setUp(it.setup)
                 val seconds = it.ms!! / MS_PER_SECOND
-                settings.save(it.setup, seconds)
+                saved { settings.save(it.setup, seconds) }
                 after = SpeedRow.Idle(seconds)
             }
         } catch (_: IOException) {
@@ -217,7 +222,10 @@ class VoiceViewModel(
     /** The microphone was tapped, and the app may use it. The text goes to [at]. */
     fun talk(at: Selection? = null) {
         if (talk?.isActive == true) return
+        target = at
         panel?.cancel()
+        // A new recording would go into the same file, so the old one is written down or deleted first.
+        if (keptSeconds() > 0) return show(SpeechState.Recovered(keptSeconds()))
         val models = models ?: return show(SpeechState.Download(0, 1, SpeechState.Download.Step.Failed))
         val ready = models.state.value as? ModelState.Ready ?: return download()
         talk = viewModelScope.launch { listen(ready.files, at) }
@@ -288,7 +296,7 @@ class VoiceViewModel(
             show(SpeechState.Problem(SpeechState.Problem.What.Broken))
         } catch (_: IOException) {
             sound.close()
-            show(SpeechState.Problem(SpeechState.Problem.What.Failed))
+            failed()
         } finally {
             sound.close()
             writing.cancel()
@@ -318,7 +326,7 @@ class VoiceViewModel(
         total: Float,
         at: Selection?,
     ) = coroutineScope {
-        if (recording == null) return@coroutineScope show(SpeechState.Problem(SpeechState.Problem.What.Failed))
+        if (recording == null) return@coroutineScope failed()
         val progress = launch { recording.seconds.collect { show(SpeechState.Writing(minOf(it, total), total)) } }
         try {
             val text = recording.finish()
@@ -331,10 +339,24 @@ class VoiceViewModel(
             }
             discardRecording()
         } catch (_: IllegalStateException) {
-            // The recording stays, it is offered again at the next start.
             progress.cancel()
-            show(SpeechState.Problem(SpeechState.Problem.What.Failed))
+            failed()
         }
+    }
+
+    private fun keptSeconds() = (recorder.file.length() / BYTES_PER_SECOND).toInt()
+
+    /** It didn't work, without closing the app. So what was said stays and can be tried again. */
+    private fun failed() {
+        tried.delete()
+        val seconds = keptSeconds()
+        show(
+            if (seconds > 0) {
+                SpeechState.Recovered(seconds, failed = true)
+            } else {
+                SpeechState.Problem(SpeechState.Problem.What.Failed)
+            },
+        )
     }
 
     /** "Yazıya dök" for a recording that was found. The text goes behind what is there. */
@@ -345,11 +367,15 @@ class VoiceViewModel(
         talk =
             viewModelScope.launch {
                 // If the app closes during this too, the recording is not offered again.
-                withContext(io) { tried.createNewFile() }
+                withContext(io) { saved { tried.createNewFile() } }
                 val total = (recorder.file.length() / BYTES_PER_SECOND.toFloat())
                 show(SpeechState.Writing(0f, total))
                 val recording = start(ready.files, CAREFUL)
-                if (recording != null) write(recording)
+                try {
+                    if (recording != null) write(recording)
+                } catch (_: IOException) {
+                    return@launch failed()
+                }
                 finish(recording, total, Selection(Int.MAX_VALUE, Int.MAX_VALUE))
             }
     }

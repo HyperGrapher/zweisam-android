@@ -16,9 +16,13 @@ import java.security.GeneralSecurityException
 class FakeSeal : Seal {
     var broken = false
 
+    /** How many of the next looks fail. */
+    var failures = 0
+
     override fun close(text: String) = text.reversed()
 
-    override fun open(sealed: String) = if (broken) throw GeneralSecurityException() else sealed.reversed()
+    override fun open(sealed: String) =
+        if (broken || failures-- > 0) throw GeneralSecurityException() else sealed.reversed()
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -69,5 +73,14 @@ class SessionStoreTest {
             store.signIn(Person.Burak, "new")
             store.end("old")
             assertEquals("new", store.read())
+        }
+
+    @Test
+    fun `a key store that fails once or twice signs nobody out`() =
+        runTest {
+            store().signIn(Person.Burak, "session")
+            seal.failures = 2
+            assertEquals("session", store().read())
+            assertEquals(0, forgotten)
         }
 }

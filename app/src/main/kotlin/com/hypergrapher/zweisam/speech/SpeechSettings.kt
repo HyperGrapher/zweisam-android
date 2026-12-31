@@ -2,10 +2,12 @@ package com.hypergrapher.zweisam.speech
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.hypergrapher.zweisam.asr.Setup
@@ -42,4 +44,4 @@ class SpeechSettings(
     }
 }
 
-private val Context.speechStore by preferencesDataStore("speech")
+private val Context.speechStore by preferencesDataStore("speech", ReplaceFileCorruptionHandler { emptyPreferences() })

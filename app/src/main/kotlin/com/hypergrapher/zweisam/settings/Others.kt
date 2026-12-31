@@ -65,6 +65,7 @@ internal fun Others(
     val speed by voice.speed.collectAsStateWithLifecycle()
     val picture by viewModel.picture.collectAsStateWithLifecycle()
     val uploading by viewModel.uploading.collectAsStateWithLifecycle()
+    val saving by viewModel.saving.collectAsStateWithLifecycle()
     var said by remember { mutableStateOf<Said?>(null) }
     var deleted by remember { mutableStateOf<Phrase?>(null) }
     var open by remember { mutableStateOf<Open?>(null) }
@@ -159,15 +160,18 @@ internal fun Others(
         Sheet(t.names, { open = null }) {
             WordForm(
                 sheet.phrase,
-                onSave = { tr, de, note -> if (viewModel.save(sheet.phrase?._id, tr, de, note)) open = null },
+                onSave = { tr, de, note ->
+                    viewModel.save(sheet.phrase?._id, tr, de, note) { if (open === sheet) open = null }
+                },
                 onDelete = {
                     sheet.phrase?.let {
-                        if (viewModel.delete(it)) {
+                        viewModel.delete(it) {
                             deleted = it
-                            open = null
+                            if (open === sheet) open = null
                         }
                     }
                 },
+                busy = saving,
                 onCancel = { open = null },
             )
         }

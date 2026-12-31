@@ -2,7 +2,6 @@ package com.hypergrapher.zweisam.store
 
 import com.hypergrapher.zweisam.backend.ChatBackend
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,8 +12,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 
 private const val FIRST_PAUSE_MS = 2000L
 private const val LONGEST_PAUSE_MS = 60_000L
@@ -37,24 +34,17 @@ class Outbox(
 
     suspend fun add(row: UnsentRow) = dao.add(row)
 
-    /** Runs until cancelled. */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    suspend fun deliver(backends: Flow<ChatBackend?>) {
+    /** Runs until cancelled. A new connection ends what still waits for the old one. */
+    suspend fun deliver(backends: Flow<ChatBackend?>) = backends.collectLatest { it?.let { backend -> send(backend) } }
+
+    private suspend fun send(backend: ChatBackend) {
         var failures = 0
         // The next one to go, once Convex knows us.
         val next =
-            backends
-                .flatMapLatest { backend ->
-                    if (backend == null) {
-                        flowOf(null)
-                    } else {
-                        combine(dao.unsent(), backend.ready) { rows, ready ->
-                            rows.firstOrNull()?.takeIf { ready }?.let { backend to it }
-                        }
-                    }
-                }.distinctUntilChanged()
+            combine(dao.unsent(), backend.ready) { rows, ready -> rows.firstOrNull()?.takeIf { ready } }
+                .distinctUntilChanged()
         while (true) {
-            val (backend, row) = next.filterNotNull().first()
+            val row = next.filterNotNull().first()
             try {
                 backend.send(row.clientId, row.original, row.translated, row.engine, row.input)
                 dao.remove(row.clientId)

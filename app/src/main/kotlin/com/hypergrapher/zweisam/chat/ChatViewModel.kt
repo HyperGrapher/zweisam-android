@@ -6,11 +6,14 @@ import androidx.lifecycle.viewModelScope
 import com.hypergrapher.zweisam.Person
 import com.hypergrapher.zweisam.backend.ChatBackend
 import com.hypergrapher.zweisam.backend.MessagesPage
+import com.hypergrapher.zweisam.backend.answered
 import com.hypergrapher.zweisam.store.MessageRow
 import com.hypergrapher.zweisam.store.MessageStore
+import com.hypergrapher.zweisam.store.saved
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -25,6 +28,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
@@ -37,6 +41,9 @@ const val PAGE = 30
 
 /** Short gaps, such as while the app starts, are not worth a notice. */
 const val NOTICE_AFTER_MS = 3000L
+
+/** A message that is on its way for longer doesn't look sent. */
+const val LATE_AFTER_MS = 2000L
 
 /** The most that can be marked as read at once. */
 private const val MARKS = 100
@@ -68,6 +75,7 @@ class ChatViewModel(
     /** What the outbox still holds, oldest first. */
     unsent: Flow<List<MessageRow>> = flowOf(emptyList()),
     stuck: Flow<Boolean> = flowOf(false),
+    private val now: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
     private val owner = store.owner
     private val backend = MutableStateFlow<ChatBackend?>(null)
@@ -82,6 +90,11 @@ class ChatViewModel(
     val opened = mutableStateSetOf<String>()
 
     private val marked = mutableSetOf<String>()
+
+    private val failed = Channel<Unit>(Channel.CONFLATED)
+
+    /** Something didn't reach the server. */
+    val notSaved: Flow<Unit> = failed.receiveAsFlow()
 
     private val arrivals = MutableSharedFlow<String>(extraBufferCapacity = 8)
 
@@ -123,6 +136,18 @@ class ChatViewModel(
             (before + now).distinctBy { it.clientId } to now
         }
 
+    /** Those that are on their way for so long that they must not look sent, whatever the connection says. */
+    private val late: Flow<Set<String>> =
+        unsent
+            .transformLatest { rows ->
+                while (true) {
+                    val old = now() - LATE_AFTER_MS
+                    emit(rows.filter { it.createdAt <= old }.mapTo(mutableSetOf()) { it.clientId })
+                    val next = rows.filter { it.createdAt > old }.minOfOrNull { it.createdAt } ?: break
+                    delay((next - old).toLong().coerceAtLeast(1))
+                }
+            }.distinctUntilChanged()
+
     private val kept =
         combine(rows, answer, offline, store.avatars, window) { messages, answer, offline, pictures, asked ->
             ChatState(
@@ -138,19 +163,22 @@ class ChatViewModel(
 
     /** Null until what is kept has been read. */
     val state: StateFlow<ChatState?> =
-        combine(kept, pending, stuck) { state, (all, inOutbox), stuck ->
+        combine(kept, pending, stuck, late) { state, (all, inOutbox), stuck, late ->
             sent += state.messages.map { it.clientId }
             val extra = all.filter { it.clientId !in sent }
             state.copy(
                 messages = extra.asReversed() + state.messages,
                 loading = state.loading && extra.isEmpty(),
-                waiting = if (state.offline || stuck) extra.mapTo(mutableSetOf()) { it.clientId } else emptySet(),
+                waiting =
+                    extra
+                        .map { it.clientId }
+                        .filterTo(mutableSetOf()) { state.offline || stuck || it in late },
                 unsent = inOutbox.isNotEmpty(),
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     init {
-        viewModelScope.launch { withContext(io) { store.trim() } }
+        viewModelScope.launch { withContext(io) { saved { store.trim() } } }
         viewModelScope.launch { backends.filterNotNull().collect { backend.value = it } }
         viewModelScope.launch {
             backend
@@ -161,13 +189,13 @@ class ChatViewModel(
                     }
                 }.collect { (asked, page) ->
                     note(page)
-                    withContext(io) { store.keep(owner, page, asked) }
+                    withContext(io) { saved { store.keep(owner, page, asked) } }
                     answer.value = asked to page.isDone
                 }
         }
         viewModelScope.launch {
             backend.filterNotNull().flatMapLatest { it.avatars() }.collect {
-                withContext(io) { store.keep(owner, it) }
+                withContext(io) { saved { store.keep(owner, it) } }
             }
         }
     }
@@ -217,12 +245,7 @@ class ChatViewModel(
     ) {
         val backend = backend.value ?: return
         viewModelScope.launch {
-            try {
-                backend.rate(id, rating)
-            } catch (e: Exception) {
-                // As in the web app: the check mark just doesn't appear.
-                if (e is CancellationException) throw e
-            }
+            if (!answered { backend.rate(id, rating) }) failed.trySend(Unit)
         }
     }
 }

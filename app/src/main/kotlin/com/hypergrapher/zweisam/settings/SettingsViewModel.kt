@@ -6,9 +6,11 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hypergrapher.zweisam.Person
+import com.hypergrapher.zweisam.backend.ANSWER_MS
 import com.hypergrapher.zweisam.backend.ChatBackend
 import com.hypergrapher.zweisam.backend.Phrase
 import com.hypergrapher.zweisam.backend.Summary
+import com.hypergrapher.zweisam.backend.answered
 import com.hypergrapher.zweisam.dock.Engine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -35,6 +37,9 @@ import java.util.Locale
 /** The most `phrases:save` takes. */
 const val MAX_PHRASES = 200
 const val MAX_PHRASE = 80
+
+/** For what takes several calls or sends a file. */
+private const val LONG_ANSWER_MS = 60_000L
 
 /** What to say in passing. */
 enum class Said { NotSaved, PhotoFailed, Cleared, NotCleared }
@@ -88,29 +93,34 @@ class SettingsViewModel(
     val picture = MutableStateFlow<Bitmap?>(null)
     val uploading = MutableStateFlow(false)
 
+    private val connected =
+        backends
+            .filterNotNull()
+            .flatMapLatest { it.connected }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** A word is on its way, and its sheet waits for the answer. */
+    val saving = MutableStateFlow(false)
+
     /**
-     * Without a connection nothing is sent: Convex would keep it back without a word. False if so, and then it is
-     * said.
+     * Without a connection nothing is sent: Convex would keep it back without a word. [done] only after the server has
+     * answered, and [ended] either way.
      */
     private fun call(
         failed: Said = Said.NotSaved,
+        within: Long = ANSWER_MS,
+        ended: () -> Unit = {},
+        done: () -> Unit = {},
         work: suspend (ChatBackend) -> Unit,
-    ): Boolean {
-        if (!network.value) {
+    ) {
+        if (!network.value || !connected.value) {
             saying.trySend(failed)
-            return false
+            return ended()
         }
         viewModelScope.launch {
-            try {
-                work(backends.filterNotNull().first())
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // The library throws its own errors.
-                saying.trySend(failed)
-            }
+            if (answered(within) { work(backends.filterNotNull().first()) }) done() else saying.trySend(failed)
+            ended()
         }
-        return true
     }
 
     /** DeepL is only asked again if the last answer is old, the server sees to that. */
@@ -130,19 +140,32 @@ class SettingsViewModel(
         call { it.setEngine(engine.id) }
     }
 
-    /** True if it is on its way, so the sheet can close. */
+    /** [done] closes the sheet. What was typed stays in it until then. */
     fun save(
         id: String?,
         tr: String,
         de: String,
         note: String,
-    ): Boolean = call { it.savePhrase(id, tr.trim(), de.trim(), note.trim().ifEmpty { null }) }
+        done: () -> Unit = {},
+    ) = word(done) { it.savePhrase(id, tr.trim(), de.trim(), note.trim().ifEmpty { null }) }
 
-    fun delete(phrase: Phrase): Boolean = call { it.removePhrase(phrase._id) }
+    fun delete(
+        phrase: Phrase,
+        done: () -> Unit = {},
+    ) = word(done) { it.removePhrase(phrase._id) }
+
+    private fun word(
+        done: () -> Unit,
+        work: suspend (ChatBackend) -> Unit,
+    ) {
+        if (saving.value) return
+        saving.value = true
+        call(ended = { saving.value = false }, done = done, work = work)
+    }
 
     /** The conversation, for both. The phone's copy goes with the server's next answer. */
     fun clearChats() {
-        call(Said.NotCleared) {
+        call(Said.NotCleared, LONG_ANSWER_MS) {
             it.clearMessages()
             saying.trySend(Said.Cleared)
         }
@@ -178,15 +201,9 @@ class SettingsViewModel(
         val chosen = picture.value ?: return
         if (uploading.value) return
         uploading.value = true
-        val sent =
-            call(Said.PhotoFailed) { backend ->
-                try {
-                    backend.uploadAvatar(withContext(io) { toJpeg(chosen, crop) })
-                    picture.value = null
-                } finally {
-                    uploading.value = false
-                }
-            }
-        if (!sent) uploading.value = false
+        call(Said.PhotoFailed, LONG_ANSWER_MS, ended = { uploading.value = false }) { backend ->
+            backend.uploadAvatar(withContext(io) { toJpeg(chosen, crop) })
+            picture.value = null
+        }
     }
 }
