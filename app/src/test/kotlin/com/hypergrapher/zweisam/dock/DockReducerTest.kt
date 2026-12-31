@@ -54,6 +54,12 @@ class DockReducerTest {
     }
 
     @Test
+    fun `emoji, numbers and marks need no translation`() {
+        assertEquals(emptyList<String>(), listOf("❤️", "😘😘", "👍 !", "18:30", "1️⃣").filter(::hasWords))
+        assertEquals(listOf("ok ❤️", "çok"), listOf("ok ❤️", "çok").filter(::hasWords))
+    }
+
+    @Test
     fun `a draft opens the box again`() {
         assertEquals(Mode.Typing to "Mer", startState("Mer").let { it.mode to it.text })
         assertEquals(Mode.Idle, startState("").mode)

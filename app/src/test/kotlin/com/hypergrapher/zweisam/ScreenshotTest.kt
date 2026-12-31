@@ -76,6 +76,8 @@ class ScreenshotTest {
             Chat(ChatState(TALK.map { if (it.author == "susi") it.copy(readAt = null) else it }, live = true))
         }
 
+    @Test fun chatAsIs() = shoot("chat-as-is") { Chat(ChatState(AS_IS + TALK.take(1), live = true)) }
+
     @Test fun chatLoading() = shoot("chat-loading") { Chat(ChatState(loading = true)) }
 
     @Test fun chatEmpty() = shoot("chat-empty") { Chat(ChatState(live = true)) }

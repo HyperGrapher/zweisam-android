@@ -153,6 +153,7 @@ fun ChatPage(
                 checkBack = writing::checkBack,
                 write = writing::write,
                 send = writing::send,
+                sendAsIs = writing::sendAsIs,
                 talk = talk,
             )
         }

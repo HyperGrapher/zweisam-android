@@ -276,18 +276,26 @@ fun MessageList(
                         Triple(Icons.Good, t.good, "good"),
                         Triple(Icons.Odd, t.odd, "odd"),
                     )
-                val groups =
-                    listOfNotNull(
+                // Without a translation there is one text to copy and nothing to judge.
+                val asIs = message.original == message.translated
+                val copying =
+                    if (asIs) {
+                        listOf(MenuLine(Icons.Copy, t.copy, null) { copy(message.original) })
+                    } else {
                         listOf(
                             MenuLine(Icons.Copy, t.copyTranslation, null) { copy(message.translated) },
                             MenuLine(Icons.Copy, t.copyBoth, null) {
                                 copy("${message.original}\n\n${message.translated}")
                             },
-                        ),
+                        )
+                    }
+                val groups =
+                    listOfNotNull(
+                        copying,
                         ratings
                             .map { (icon, name, rating) ->
                                 MenuLine(icon, name, message.rating == rating) { onRate(message.id, rating) }
-                            }.takeIf { received },
+                            }.takeIf { received && !asIs },
                     )
                 val firstOfDay = older == null || dayOf(older.createdAt) != day
                 val joinedAbove = !firstOfDay && older.author == message.author

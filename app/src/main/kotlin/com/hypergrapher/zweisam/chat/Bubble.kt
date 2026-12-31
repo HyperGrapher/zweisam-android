@@ -116,6 +116,8 @@ fun Bubble(
     val own = if (mine) message.original else message.translated
     val other = if (mine) message.translated else message.original
     val otherLang = if (me.lang == Lang.Turkish) Lang.German else Lang.Turkish
+    // Sent without a translation, or one that reads the same: shown once.
+    val asIs = message.original == message.translated
     val corners = Corners(mine, joinedAbove, joinedBelow)
     val shape =
         RoundedCornerShape(
@@ -176,8 +178,8 @@ fun Bubble(
                 }.padding(start = PADDING, end = PADDING, top = 10.dp, bottom = 9.dp),
         ) {
             val big = Zweisam.type.body.copy(fontSize = 16.5.sp, lineHeight = 22.8.sp)
-            Text(own.inLanguage(me.lang), color = ink, style = big)
-            Other(other.inLanguage(otherLang), ink, maxWidth - (PADDING + INSET) * 2, open, onToggle)
+            Text(own.inLanguage(if (asIs && !mine) otherLang else me.lang), color = ink, style = big)
+            if (!asIs) Other(other.inLanguage(otherLang), ink, maxWidth - (PADDING + INSET) * 2, open, onToggle)
             Row(
                 Modifier.align(Alignment.End).padding(top = 4.dp),
                 Arrangement.spacedBy(6.dp),

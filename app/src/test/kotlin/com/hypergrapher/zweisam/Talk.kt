@@ -59,6 +59,13 @@ val TALK =
         message(4, Person.Burak, "Ne güzel! Bekliyorum.", "Wie schön! Ich warte.", "08:24", true, rating = "good"),
     ).reversed()
 
+/** Sent without a translation, from both. */
+val AS_IS =
+    listOf(
+        message(5, Person.Susi, "❤️", "❤️", "08:30").copy(original = "❤️", translated = "❤️"),
+        message(6, Person.Burak, "😘👍", "😘👍", "08:31"),
+    ).reversed()
+
 private val LONG_TURKISH =
     "Günaydın canım! Dün akşam anlatamadım, şimdi uzun uzun anlatayım. Sabah erkenden pazara gittim, portakallar " +
         "tam mevsiminde, tezgâhlar rengârenkti. Yaşlı bir amca bana üç portakal hediye etti.\n\nSonra nehrin " +
