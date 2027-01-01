@@ -1,7 +1,6 @@
 package com.hypergrapher.zweisam.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -29,7 +29,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -54,7 +56,7 @@ fun SwitchOfTwo(
     onChoose: (first: Boolean) -> Unit,
 ) = Row(
     Modifier
-        .clip(RoundedCornerShape(12.dp))
+        .clip(CircleShape)
         .background(Zweisam.colors.muted)
         .padding(3.dp)
         .selectableGroup()
@@ -73,30 +75,29 @@ private fun Choice(
 ) = Box(
     Modifier
         .alpha(if (blocked) 0.45f else 1f)
-        .clip(RoundedCornerShape(9.dp))
-        .background(if (chosen) Zweisam.colors.card else Color.Transparent)
+        .clip(CircleShape)
+        .background(if (chosen) Zweisam.colors.mine.fill else SolidColor(Color.Transparent))
         .selectable(chosen, enabled = !blocked, role = Role.RadioButton, onClick = onClick)
         .heightIn(min = 42.dp)
-        .padding(horizontal = 13.dp),
+        .padding(horizontal = 16.dp),
     contentAlignment = Alignment.Center,
 ) {
     Text(
         text,
-        color = if (chosen) Zweisam.colors.foreground else Zweisam.colors.mutedForeground,
+        color = if (chosen) Zweisam.colors.onFill else Zweisam.colors.mutedForeground,
         style = Zweisam.type.small.copy(fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold),
     )
 }
 
-/** A list with a border, as in the settings. */
+/** A list on a card, as in the settings. */
 @Composable
 fun Rows(vararg rows: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(22.dp)
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(Zweisam.colors.card)
-            .border(1.dp, Zweisam.colors.border, shape),
+            .shadow(3.dp, shape)
+            .background(Zweisam.colors.card),
     ) {
         rows.forEachIndexed { index, row ->
             if (index > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Zweisam.colors.border))
@@ -123,7 +124,7 @@ fun ListRow(
                 else -> Modifier.toggleable(switched, role = Role.Switch) { onClick() }
             },
         ).heightIn(min = 56.dp)
-        .padding(horizontal = 14.dp, vertical = 8.dp),
+        .padding(horizontal = 16.dp, vertical = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(10.dp),
 ) {
@@ -147,7 +148,7 @@ fun Toast(
     icon: ImageVector? = null,
 ) = Row(
     Modifier
-        .clip(RoundedCornerShape(12.dp))
+        .shadow(8.dp, CircleShape)
         .background(Zweisam.colors.foreground)
         .padding(horizontal = 16.dp, vertical = 10.dp)
         .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
@@ -170,13 +171,13 @@ fun Sheet(
     onClose,
     sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
     shape = sheetShape,
-    containerColor = Zweisam.colors.card,
+    containerColor = Zweisam.colors.popover,
     contentColor = Zweisam.colors.foreground,
     scrimColor = Color(0x730A141E),
     dragHandle = null,
 ) { SheetContent(title, content) }
 
-val sheetShape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
+val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 
 @Composable
 fun SheetContent(
@@ -187,7 +188,7 @@ fun SheetContent(
     Modifier
         .fillMaxWidth()
         .verticalScroll(rememberScrollState())
-        .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 18.dp),
+        .padding(start = 18.dp, end = 18.dp, top = 22.dp, bottom = 18.dp),
     verticalArrangement = Arrangement.spacedBy(14.dp),
 ) {
     Text(title, Modifier.semantics { heading() }, style = Zweisam.type.title)

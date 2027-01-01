@@ -203,7 +203,7 @@ private fun Photo(
             Box(
                 Modifier
                     .align(Alignment.BottomEnd)
-                    .offset((-2).dp, (-2).dp)
+                    .offset((-7).dp, (-7).dp)
                     .size(28.dp)
                     .background(Zweisam.colors.primary, CircleShape),
                 Alignment.Center,
@@ -233,7 +233,7 @@ private fun Score(
     engine: String,
     good: Double?,
     odd: Double?,
-) = Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), Arrangement.spacedBy(6.dp)) {
+) = Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(6.dp)) {
     val text = if (good != null && odd != null) LocalCopy.current.score(good.toInt(), odd.toInt()) else ""
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
         Text(engine, style = Zweisam.type.small.copy(fontWeight = FontWeight.SemiBold))

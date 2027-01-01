@@ -52,7 +52,7 @@ fun CrashScreen(
             Modifier
                 .weight(1f, fill = false)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(16.dp))
                 .background(Zweisam.colors.muted)
                 .verticalScroll(rememberScrollState()),
         ) {

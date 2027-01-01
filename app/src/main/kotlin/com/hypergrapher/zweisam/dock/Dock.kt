@@ -36,9 +36,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -85,11 +88,11 @@ class DockEvents(
 
 /** From this many characters on, the box counts them. */
 private const val COUNT_FROM = 7000
-private val corners = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
+private val corners = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 
 /**
  * Everything between writing and copying happens here, without a new page. The full-height editor is [Editor], which
- * covers the conversation instead.
+ * covers the conversation instead. While nothing is being written, there is no card: the box and the microphone float.
  */
 @Composable
 fun Dock(
@@ -105,9 +108,11 @@ fun Dock(
 ) = Column(
     modifier
         .fillMaxWidth()
-        .background(Zweisam.colors.card, corners)
-        .border(1.dp, Zweisam.colors.border, corners)
-        .clip(corners)
+        .graphicsLayer {
+            shadowElevation = if (floats(state, speech)) 0f else 16.dp.toPx()
+            shape = corners
+            clip = true
+        }.background(if (floats(state, speech)) Color.Transparent else Zweisam.colors.card)
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
         .animateContentSize(tween(200))
         .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 14.dp),
@@ -128,6 +133,11 @@ fun Dock(
     }
 }
 
+private fun floats(
+    state: DockState,
+    speech: SpeechState,
+) = state.mode == Mode.Idle && speech == SpeechState.Off
+
 @Composable
 private fun Idle(
     text: String,
@@ -138,16 +148,14 @@ private fun Idle(
     Row(
         Modifier
             .weight(1f)
-            .clip(shape)
-            .background(Zweisam.colors.background)
+            .shadow(6.dp, shape)
+            .background(Zweisam.colors.card)
             .border(1.dp, Zweisam.colors.border, shape)
             .clickable(role = Role.Button, onClick = events.open)
             .heightIn(min = 56.dp)
-            .padding(horizontal = 18.dp, vertical = 12.dp),
-        Arrangement.spacedBy(12.dp),
-        Alignment.CenterVertically,
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        DecorativeIcon(Icons.Pen, 20.dp, Zweisam.colors.primary)
         Text(
             text.ifEmpty { t.write },
             color = if (text.isEmpty()) Zweisam.colors.mutedForeground else Zweisam.colors.foreground,
@@ -158,20 +166,15 @@ private fun Idle(
     }
     // Unfinished text stays, the speech is added to it.
     val end = Selection(text.length, text.length).takeIf { text.isNotEmpty() }
-    // With a soft ring around it, so it is the first thing the thumb finds.
-    Box(Modifier.size(56.dp).background(Zweisam.colors.primaryTint, CircleShape), Alignment.Center) {
-        Box(
-            Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .background(Zweisam.colors.primary)
-                .clickable(role = Role.Button) { events.talk(end) }
-                .semantics { contentDescription = t.speak },
-            Alignment.Center,
-        ) {
-            DecorativeIcon(Icons.Mic, 24.dp, Zweisam.colors.onPrimary)
-        }
-    }
+    Box(
+        Modifier
+            .size(56.dp)
+            .shadow(6.dp, CircleShape)
+            .background(Zweisam.colors.mine.fill)
+            .clickable(role = Role.Button) { events.talk(end) }
+            .semantics { contentDescription = t.speak },
+        Alignment.Center,
+    ) { DecorativeIcon(Icons.Mic, 24.dp, Zweisam.colors.onFill) }
 }
 
 @Composable
@@ -279,7 +282,7 @@ fun Editor(
     Column(
         Modifier
             .fillMaxWidth()
-            .background(Zweisam.colors.card)
+            .background(Zweisam.colors.card, corners)
             .windowInsetsPadding(
                 WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
             ).padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 14.dp),

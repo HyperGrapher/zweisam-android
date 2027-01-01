@@ -31,14 +31,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -72,7 +76,7 @@ import com.hypergrapher.zweisam.ui.Zweisam
 
 /** Taller bubbles open their menu at the finger, because they are taller than what is left of the screen. */
 private val TALL = 280.dp
-private val PADDING = 14.dp
+private val PADDING = 12.dp
 private val FACE = 32.dp
 private val INSET = 10.dp
 private val BESIDE = 40.dp
@@ -118,7 +122,7 @@ fun Bubble(
     val otherLang = if (me.lang == Lang.Turkish) Lang.German else Lang.Turkish
     // Sent without a translation, or one that reads the same: shown once.
     val asIs = message.original == message.translated
-    val corners = Corners(mine, joinedAbove, joinedBelow)
+    val corners = Corners(mine, joinedAbove)
     val shape =
         RoundedCornerShape(
             topStart = corners.topStart,
@@ -128,11 +132,19 @@ fun Bubble(
         )
     val background =
         when {
-            !mine -> colors.partnerTint
-            waiting -> colors.card
-            else -> colors.own
+            !mine -> SolidColor(colors.partner.bubble)
+            waiting -> SolidColor(colors.card)
+            else -> colors.mine.fill
         }
-    val ink = if (mine && !waiting) colors.onDeep else colors.foreground
+    val ink = if (mine && !waiting) colors.onFill else colors.foreground
+    val field =
+        when {
+            !mine -> colors.partner.field
+            waiting -> colors.muted
+            else -> Color.Black.copy(alpha = 0.16f)
+        }
+    // On the last one of a row. One that is still on its way has only its dashes.
+    val tail = (if (mine) colors.mine.to else colors.partner.bubble).takeIf { !joinedBelow && !waiting }
     var height by remember { mutableIntStateOf(0) }
     val light by animateFloatAsState(if (highlighted) 1f else 0f, tween(FADE_MS))
     val haptic = LocalHapticFeedback.current
@@ -157,7 +169,9 @@ fun Bubble(
                     drawContent()
                     if (light > 0f) ring(colors.primary, corners, light)
                     if (picked) outline(colors.primary, corners)
-                }.background(background, shape)
+                }.shadow(if (waiting) 0.dp else 2.dp, shape, clip = false)
+                .drawBehind { if (tail != null) tail(tail, mine) }
+                .background(background, shape)
                 .drawBehind { if (waiting) dashes(colors.primary, corners) }
                 .pointerInput(Unit) {
                     detectTapGestures(onLongPress = { pick(it, true) }, onTap = { pick(it, false) })
@@ -175,17 +189,17 @@ fun Bubble(
                         }
                     if (waiting) stateDescription = t.waiting
                     if (highlighted) stateDescription = t.newMessage
-                }.padding(start = PADDING, end = PADDING, top = 10.dp, bottom = 9.dp),
+                }.padding(start = PADDING, end = PADDING, top = 9.dp, bottom = 7.dp),
         ) {
             val big = Zweisam.type.body.copy(fontSize = 16.5.sp, lineHeight = 22.8.sp)
             Text(own.inLanguage(if (asIs && !mine) otherLang else me.lang), color = ink, style = big)
-            if (!asIs) Other(other.inLanguage(otherLang), ink, maxWidth - (PADDING + INSET) * 2, open, onToggle)
+            if (!asIs) Other(other.inLanguage(otherLang), ink, field, maxWidth - (PADDING + INSET) * 2, open, onToggle)
             Row(
                 Modifier.align(Alignment.End).padding(top = 4.dp),
                 Arrangement.spacedBy(6.dp),
                 Alignment.CenterVertically,
             ) {
-                val faded = ink.copy(alpha = 0.85f)
+                val faded = ink.copy(alpha = 0.9f)
                 // Also on mine: what the other one thought of the translation.
                 when (message.rating) {
                     "good" -> Icon(Icons.Good, t.good, Modifier.size(14.dp), faded)
@@ -206,7 +220,7 @@ fun Bubble(
                 // still on its way.
                 if (mine && !waiting && message.id.isNotEmpty()) {
                     if (message.readAt == null) {
-                        Icon(Icons.Check, t.sent, Modifier.size(15.dp), ink.copy(alpha = 0.65f))
+                        Icon(Icons.Check, t.sent, Modifier.size(15.dp), ink.copy(alpha = 0.85f))
                     } else {
                         Icon(Icons.Checks, t.seen, Modifier.size(17.dp), ink)
                     }
@@ -230,6 +244,7 @@ fun Bubble(
 private fun Other(
     text: AnnotatedString,
     ink: Color,
+    field: Color,
     width: Dp,
     open: Boolean,
     onToggle: (grows: Int) -> Unit,
@@ -248,7 +263,7 @@ private fun Other(
         Modifier
             .padding(top = 6.dp)
             .fillMaxWidth()
-            .background(ink.copy(alpha = 0.09f), RoundedCornerShape(11.dp))
+            .background(field, RoundedCornerShape(12.dp))
             .padding(start = INSET, end = INSET, top = 6.dp, bottom = if (short.hasVisualOverflow) 0.dp else 6.dp),
     ) {
         Text(
@@ -279,26 +294,15 @@ private fun Other(
     }
 }
 
-/** Where bubbles of one run touch, the corners on the speaker's side are tighter. The last one has a tail. */
+/** Where bubbles of one run touch, the corners on the speaker's side are tighter. At the last one the tail is there. */
 private class Corners(
     mine: Boolean,
     joinedAbove: Boolean,
-    joinedBelow: Boolean,
 ) {
-    val topStart = if (!mine && joinedAbove) 7.dp else 19.dp
-    val topEnd = if (mine && joinedAbove) 7.dp else 19.dp
-    val bottomStart =
-        when {
-            mine -> 19.dp
-            joinedBelow -> 7.dp
-            else -> 4.dp
-        }
-    val bottomEnd =
-        when {
-            !mine -> 19.dp
-            joinedBelow -> 7.dp
-            else -> 4.dp
-        }
+    val topStart = if (!mine && joinedAbove) 7.dp else 20.dp
+    val topEnd = if (mine && joinedAbove) 7.dp else 20.dp
+    val bottomStart = if (mine) 20.dp else 7.dp
+    val bottomEnd = if (mine) 7.dp else 20.dp
 }
 
 /** So that a screen reader pronounces it right, and Turkish letters are drawn as such. */
@@ -330,6 +334,23 @@ private fun DrawScope.around(
             ),
         )
     }
+}
+
+private val hook by lazy {
+    PathParser().parsePathString("M0 0h6c0 8 2 13.5 6 16.6-2.6 1.9-7 1.6-12-.6z").toPath()
+}
+
+/** A small hook at the lower corner on the speaker's side, 6 wider than the bubble. */
+private fun DrawScope.tail(
+    color: Color,
+    mine: Boolean,
+) {
+    val unit = density
+    withTransform({
+        translate(if (mine) size.width else 0f, size.height)
+        scale(if (mine) unit else -unit, unit, Offset.Zero)
+        translate(-6f, -18f)
+    }) { drawPath(hook, color) }
 }
 
 /** A ring and a soft light in a bubble that was unread. Inside, so bubbles close together stay apart. */

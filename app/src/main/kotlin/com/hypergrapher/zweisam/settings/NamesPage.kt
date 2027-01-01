@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Text
@@ -147,7 +148,7 @@ fun Deleted(onUndo: () -> Unit) {
     val t = LocalCopy.current
     Row(
         Modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(CircleShape)
             .background(Zweisam.colors.foreground)
             .padding(start = 16.dp, end = 4.dp),
         Arrangement.spacedBy(8.dp),
@@ -158,7 +159,7 @@ fun Deleted(onUndo: () -> Unit) {
         Text(t.wordDeleted, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = color, style = style)
         Box(
             Modifier
-                .clip(RoundedCornerShape(10.dp))
+                .clip(CircleShape)
                 .clickable(role = Role.Button, onClick = onUndo)
                 .heightIn(min = 48.dp)
                 .padding(horizontal = 14.dp),

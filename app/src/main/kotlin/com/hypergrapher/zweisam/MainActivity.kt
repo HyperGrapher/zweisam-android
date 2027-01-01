@@ -224,7 +224,7 @@ private fun Conversation(
     }
 }
 
-/** The same as in the web app: German for German, otherwise Turkish. Turquoise for Turkish, otherwise tulip red. */
+/** The same as in the web app: German for German, otherwise Turkish. Turquoise for Turkish, otherwise indigo. */
 private fun langFor(phone: Locale) = if (phone.language == "de") Lang.German else Lang.Turkish
 
 private fun lookFor(phone: Locale) = if (phone.language == "tr") Person.Burak else Person.Susi

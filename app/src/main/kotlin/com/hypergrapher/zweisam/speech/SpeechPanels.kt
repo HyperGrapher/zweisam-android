@@ -196,7 +196,6 @@ private fun Voice(levels: List<Float>) {
         } || LocalInspectionMode.current
     var drawing by remember { mutableStateOf(false) }
     val colors = Zweisam.colors
-    val partner = if (colors.primary == colors.turquoise) colors.tulip else colors.turquoise
 
     fun Color.parts() = floatArrayOf(red, green, blue)
     Box(Modifier.fillMaxWidth().height(150.dp).clearAndSetSemantics {}, Alignment.Center) {
@@ -208,7 +207,7 @@ private fun Voice(levels: List<Float>) {
                 update = {
                     it.level = levels.last()
                     it.own = colors.primary.parts()
-                    it.other = partner.parts()
+                    it.other = colors.partner.color.parts()
                 },
             )
         }

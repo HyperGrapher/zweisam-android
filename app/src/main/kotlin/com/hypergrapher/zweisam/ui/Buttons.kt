@@ -2,12 +2,13 @@ package com.hypergrapher.zweisam.ui
 
 import android.content.ClipData
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -65,12 +66,12 @@ fun GhostButton(
 ) = TextButton(
     onClick,
     modifier.heightIn(min = 48.dp),
-    shape = RoundedCornerShape(14.dp),
+    shape = CircleShape,
     colors =
         ButtonDefaults.textButtonColors(
             contentColor = if (destructive) Zweisam.colors.destructive else Zweisam.colors.primary,
         ),
-    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
 ) {
     if (icon != null) {
         DecorativeIcon(icon)
@@ -122,18 +123,21 @@ private fun ZweisamButton(
     val colors = Zweisam.colors
     Button(
         onClick,
-        modifier.heightIn(min = 48.dp).alpha(if (enabled && !busy) 1f else 0.65f),
+        modifier
+            .heightIn(min = 48.dp)
+            .alpha(if (enabled && !busy) 1f else 0.65f)
+            .then(if (primary) Modifier.background(colors.mine.fill, CircleShape) else Modifier),
         enabled = enabled && !busy,
-        shape = RoundedCornerShape(14.dp),
+        shape = CircleShape,
         colors =
             if (primary) {
-                ButtonDefaults.buttonColors(colors.primary, colors.onPrimary, colors.primary, colors.onPrimary)
+                ButtonDefaults.buttonColors(Color.Transparent, colors.onFill, Color.Transparent, colors.onFill)
             } else {
                 ButtonDefaults.buttonColors(colors.card, colors.foreground, colors.card, colors.foreground)
             },
         elevation = null,
         border = if (primary) null else BorderStroke(1.dp, colors.border),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
     ) {
         if (busy) {
             CircularProgressIndicator(
