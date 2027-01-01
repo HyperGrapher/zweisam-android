@@ -9,7 +9,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.center
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.LinearGradientShader
+import androidx.compose.ui.graphics.Shader
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -24,12 +31,43 @@ import com.hypergrapher.zweisam.asr.Lang
 import com.hypergrapher.zweisam.text.Copy
 import com.hypergrapher.zweisam.text.copyFor
 
-/** Colour says who speaks: Burak is turquoise, Susi is tulip red. */
+/** One person's colours. Colour says who speaks: Burak is turquoise, Susi is indigo. */
+@Immutable
+data class Shades(
+    /** For lines, icons and words on the dark background. */
+    val color: Color,
+    val tint: Color,
+    /** Behind white text, from the upper left to the lower right. Calm, so a long bubble doesn't glare. */
+    val from: Color,
+    val to: Color,
+    /** Their bubble on the other one's phone, and the field for the other language in it. */
+    val bubble: Color,
+    val field: Color,
+) {
+    val fill: Brush = Slanted(from, to)
+
+    /** Brighter towards its end, so it is easy to see on a thin bar. */
+    val bar: Brush = Brush.horizontalGradient(listOf(from, color))
+}
+
+/** The web app's `linear-gradient(150deg, …)`. */
+private data class Slanted(
+    val from: Color,
+    val to: Color,
+) : ShaderBrush() {
+    override fun createShader(size: Size): Shader {
+        val half = Offset(0.25f, 0.433f) * (size.width * 0.5f + size.height * 0.866f)
+        return LinearGradientShader(size.center - half, size.center + half, listOf(from, to))
+    }
+}
+
 @Immutable
 data class ZweisamColors(
     val background: Color,
     val foreground: Color,
     val card: Color,
+    /** Over a card: menus and sheets. */
+    val popover: Color,
     val muted: Color,
     val mutedForeground: Color,
     val border: Color,
@@ -37,59 +75,61 @@ data class ZweisamColors(
     val destructiveTint: Color,
     val warnTint: Color,
     val warnInk: Color,
-    val turquoise: Color,
-    val turquoisePale: Color,
-    val tulip: Color,
-    val tulipPale: Color,
+    val burak: Shades,
+    val susi: Shades,
+    /** On a colour that is as bright as [Shades.color]. */
     val onPrimary: Color,
-    /** Deeper than the person's colour, for their own bubbles: a long one mustn't glare in the dark. */
-    val turquoiseDeep: Color,
-    val tulipDeep: Color,
-    val onDeep: Color,
-    /** The person's own colour, and the other person's pale one. */
-    val primary: Color = turquoise,
-    val primaryTint: Color = turquoisePale,
-    val partnerTint: Color = tulipPale,
-    val own: Color = turquoiseDeep,
+    /** On [Shades.fill]. */
+    val onFill: Color,
+    val mine: Shades = burak,
+    val partner: Shades = susi,
 ) {
+    val primary get() = mine.color
+    val primaryTint get() = mine.tint
+
+    fun shades(person: Person) = if (person == Person.Burak) burak else susi
+
     fun of(person: Person) =
         when (person) {
-            Person.Burak -> {
-                copy(
-                    primary = turquoise,
-                    primaryTint = turquoisePale,
-                    partnerTint = tulipPale,
-                    own = turquoiseDeep,
-                )
-            }
-
-            Person.Susi -> {
-                copy(primary = tulip, primaryTint = tulipPale, partnerTint = turquoisePale, own = tulipDeep)
-            }
+            Person.Burak -> copy(mine = burak, partner = susi)
+            Person.Susi -> copy(mine = susi, partner = burak)
         }
 }
 
 /** The app is always dark, whatever the phone says. Burak decided that on 30 December 2026. */
 private val dark =
     ZweisamColors(
-        background = Color(0xFF0F151B),
-        foreground = Color(0xFFEDF2F6),
-        card = Color(0xFF182029),
-        muted = Color(0xFF1F2933),
-        mutedForeground = Color(0xFFA5B2BE),
-        border = Color(0xFF2C3844),
+        background = Color(0xFF0C0F18),
+        foreground = Color(0xFFEEF1F8),
+        card = Color(0xFF171C29),
+        popover = Color(0xFF1B2130),
+        muted = Color(0xFF232A3A),
+        mutedForeground = Color(0xFFA6B0C6),
+        border = Color(0xFF2B3346),
         destructive = Color(0xFFFF9C8F),
         destructiveTint = Color(0xFF3A1C19),
         warnTint = Color(0xFF352A10),
         warnInk = Color(0xFFF5D58C),
-        turquoise = Color(0xFF5CC4CE),
-        turquoisePale = Color(0xFF143A40),
-        tulip = Color(0xFFFF8F7D),
-        tulipPale = Color(0xFF4A231D),
-        onPrimary = Color(0xFF0F151B),
-        turquoiseDeep = Color(0xFF17656F),
-        tulipDeep = Color(0xFF9E3A2D),
-        onDeep = Color(0xFFF4F9FA),
+        burak =
+            Shades(
+                color = Color(0xFF6CC3CB),
+                tint = Color(0xFF14343B),
+                from = Color(0xFF175760),
+                to = Color(0xFF103F4D),
+                bubble = Color(0xFF253341),
+                field = Color(0xFF2C414F),
+            ),
+        susi =
+            Shades(
+                color = Color(0xFFADB3EA),
+                tint = Color(0xFF272B4A),
+                from = Color(0xFF444881),
+                to = Color(0xFF2E3160),
+                bubble = Color(0xFF2B3144),
+                field = Color(0xFF383E55),
+            ),
+        onPrimary = Color(0xFF0C0F18),
+        onFill = Color.White,
     )
 
 /** The web's 650, between semibold and bold. */

@@ -66,7 +66,7 @@ fun MessageMenu(
 ) {
     val (gap, margin) = with(LocalDensity.current) { 10.dp.roundToPx() to 12.dp.roundToPx() }
     val place = remember(received, finger, gap, margin) { Beside(received, finger, gap, margin) }
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(20.dp)
     Popup(place, onClose, PopupProperties(focusable = true)) {
         val shown = remember { Animatable(0f) }
         LaunchedEffect(Unit) { shown.animateTo(1f, tween(160)) }
@@ -79,7 +79,7 @@ fun MessageMenu(
                 }.width(260.dp)
                 .shadow(12.dp, shape)
                 .clip(shape)
-                .background(Zweisam.colors.card)
+                .background(Zweisam.colors.popover)
                 .border(1.dp, Zweisam.colors.border, shape)
                 .verticalScroll(rememberScrollState())
                 .padding(6.dp),
@@ -112,7 +112,7 @@ private fun Line(
 ) = Row(
     Modifier
         .fillMaxWidth()
-        .clip(RoundedCornerShape(10.dp))
+        .clip(RoundedCornerShape(14.dp))
         .clickable(role = Role.Button, onClick = onClick)
         .semantics { if (line.checked != null) selected = line.checked }
         .heightIn(min = 46.dp)

@@ -6,7 +6,6 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -46,6 +45,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
@@ -359,10 +359,15 @@ fun MessageList(
         if (below != null) {
             Button(
                 onClick = { down(keys.indexOf(below)) },
-                Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp).heightIn(min = 44.dp),
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 12.dp)
+                    .heightIn(min = 48.dp)
+                    .shadow(6.dp, CircleShape)
+                    .background(Zweisam.colors.mine.fill),
                 shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(Zweisam.colors.primary, Zweisam.colors.onPrimary),
-                elevation = ButtonDefaults.buttonElevation(defaultElevation = 6.dp),
+                colors = ButtonDefaults.buttonColors(Color.Transparent, Zweisam.colors.onFill),
+                elevation = null,
                 contentPadding = PaddingValues(horizontal = 16.dp),
             ) {
                 DecorativeIcon(Icons.Down, 18.dp)
@@ -449,9 +454,9 @@ private fun Chip(label: String) =
     Text(
         label,
         Modifier
-            .background(Zweisam.colors.card, CircleShape)
-            .border(1.dp, Zweisam.colors.border, CircleShape)
-            .padding(horizontal = 12.dp, vertical = 3.dp),
+            .shadow(2.dp, CircleShape)
+            .background(Zweisam.colors.card)
+            .padding(horizontal = 12.dp, vertical = 4.dp),
         color = Zweisam.colors.mutedForeground,
         style = Zweisam.type.label.copy(fontSize = 13.sp, lineHeight = 18.sp),
     )

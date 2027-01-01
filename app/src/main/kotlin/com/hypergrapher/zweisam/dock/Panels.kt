@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -139,11 +140,11 @@ internal fun ColumnScope.Preview(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         // As the bubble it is about to become.
-        val bubble = RoundedCornerShape(topStart = 19.dp, topEnd = 19.dp, bottomStart = 19.dp, bottomEnd = 4.dp)
+        val bubble = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 20.dp, bottomEnd = 7.dp)
         Text(
             translated,
-            Modifier.fillMaxWidth().background(colors.own, bubble).padding(horizontal = 14.dp, vertical = 12.dp),
-            color = colors.onDeep,
+            Modifier.fillMaxWidth().background(colors.mine.fill, bubble).padding(horizontal = 14.dp, vertical = 12.dp),
+            color = colors.onFill,
             style =
                 if (long) {
                     Zweisam.type.body.copy(fontSize = 17.sp, lineHeight = 25.5.sp, localeList = me.otherLocale())
@@ -320,7 +321,7 @@ fun Discarded(onUndo: () -> Unit) {
     val t = LocalCopy.current
     Row(
         Modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(CircleShape)
             .background(Zweisam.colors.foreground)
             .padding(start = 16.dp, end = 4.dp),
         Arrangement.spacedBy(8.dp),
@@ -335,7 +336,7 @@ fun Discarded(onUndo: () -> Unit) {
         )
         Box(
             Modifier
-                .clip(RoundedCornerShape(10.dp))
+                .clip(CircleShape)
                 .clickable(role = Role.Button, onClick = onUndo)
                 .heightIn(min = 48.dp)
                 .padding(horizontal = 14.dp),

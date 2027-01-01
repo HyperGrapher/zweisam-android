@@ -3,6 +3,7 @@ package com.hypergrapher.zweisam.signin
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.keyframes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -30,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalAutofillManager
@@ -46,8 +49,8 @@ import com.hypergrapher.zweisam.ui.LocalCopy
 import com.hypergrapher.zweisam.ui.PasswordField
 import com.hypergrapher.zweisam.ui.PrimaryButton
 import com.hypergrapher.zweisam.ui.ProblemNote
+import com.hypergrapher.zweisam.ui.Wallpaper
 import com.hypergrapher.zweisam.ui.Zweisam
-import com.hypergrapher.zweisam.ui.glow
 
 @Composable
 fun SignInPage(
@@ -68,6 +71,8 @@ fun SignInPage(
         addressMissing = addressMissing,
     )
 }
+
+private val shape = RoundedCornerShape(28.dp)
 
 /** [compact] is for the little room above an open keyboard. */
 @Composable
@@ -96,18 +101,19 @@ fun SignInScreen(
             },
         )
     }
-    BoxWithConstraints(Modifier.fillMaxSize().glow().safeDrawingPadding(), Alignment.Center) {
-        val room = maxHeight
-        Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Wallpaper {
+        // Scrolls where the keyboard leaves too little room.
+        Box(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()), Alignment.Center) {
             Column(
                 Modifier
-                    .heightIn(min = room)
-                    .align(Alignment.Center)
+                    .padding(horizontal = 16.dp, vertical = if (compact) 8.dp else 16.dp)
                     .widthIn(max = 360.dp)
                     .fillMaxWidth()
                     .offset { IntOffset(shake.value.dp.roundToPx(), 0) }
-                    .padding(horizontal = 22.dp, vertical = if (compact) 12.dp else 24.dp),
-                Arrangement.spacedBy(if (compact) 12.dp else 16.dp, Alignment.CenterVertically),
+                    .shadow(10.dp, shape)
+                    .background(Zweisam.colors.card)
+                    .padding(horizontal = 22.dp, vertical = if (compact) 14.dp else 28.dp),
+                Arrangement.spacedBy(if (compact) 12.dp else 16.dp),
             ) {
                 if (!compact) Brand(36.dp, talking = state.busy)
                 Column {

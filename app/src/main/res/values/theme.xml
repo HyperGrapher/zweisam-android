@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Only what shows before the first frame. Everything else is in ZweisamTheme. -->
 <resources>
-    <color name="background">#0f151b</color>
-    <color name="icon_background">#ffffff</color>
+    <color name="background">#0c0f18</color>
+    <color name="icon_background">#0c0f18</color>
 
     <style name="Theme.Zweisam" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/background</item>

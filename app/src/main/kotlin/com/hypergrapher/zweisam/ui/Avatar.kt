@@ -29,7 +29,7 @@ fun Avatar(
     modifier
         .size(size)
         .clip(CircleShape)
-        .background(if (person == Person.Burak) Zweisam.colors.turquoise else Zweisam.colors.tulip)
+        .background(Zweisam.colors.shades(person).fill)
         .clearAndSetSemantics {},
     Alignment.Center,
 ) {
@@ -37,7 +37,7 @@ fun Avatar(
     val letter = with(LocalDensity.current) { (size * 0.45f).toSp() }
     Text(
         if (person == Person.Burak) "B" else "S",
-        color = Zweisam.colors.onPrimary,
+        color = Zweisam.colors.onFill,
         style = Zweisam.type.body.copy(fontSize = letter, lineHeight = letter, fontWeight = FontWeight.Bold),
     )
     if (url != null) AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)

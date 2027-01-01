@@ -18,6 +18,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -33,8 +34,10 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Text
@@ -48,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -81,9 +85,9 @@ import com.hypergrapher.zweisam.ui.Logo
 import com.hypergrapher.zweisam.ui.OutlineButton
 import com.hypergrapher.zweisam.ui.PrimaryButton
 import com.hypergrapher.zweisam.ui.Toast
+import com.hypergrapher.zweisam.ui.Wallpaper
 import com.hypergrapher.zweisam.ui.WarnNote
 import com.hypergrapher.zweisam.ui.Zweisam
-import com.hypergrapher.zweisam.ui.glow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.merge
@@ -271,24 +275,35 @@ fun ChatScreen(
     onRate: (id: String, rating: String) -> Unit = { _, _ -> },
     waiting: Set<String> = state?.waiting.orEmpty(),
     dock: DockUi? = null,
-) = Box(Modifier.fillMaxSize()) {
+) = Wallpaper {
     val t = LocalCopy.current
     val editing =
         dock != null && dock.speech == SpeechState.Off && dock.state.mode == Mode.Typing && dock.state.full
     // Under the editor nothing is seen, so nothing counts as read, and TalkBack doesn't find it.
     val under = if (editing) Modifier.clearAndSetSemantics {} else Modifier
-    Column(Modifier.fillMaxSize().glow(0.45f).then(under)) {
+    Column(Modifier.fillMaxSize().then(under)) {
         Header(
             t.partner,
             // The one you are talking to.
             start = {
                 val partner = Person.entries.first { it != me }
-                Box(Modifier.padding(start = 10.dp)) {
-                    Avatar(partner, 40.dp, state?.pictures?.get(partner))
-                }
+                Box(
+                    Modifier
+                        .padding(start = 8.dp)
+                        .size(48.dp)
+                        .border(2.dp, Zweisam.colors.partner.color, CircleShape),
+                    Alignment.Center,
+                ) { Avatar(partner, 40.dp, state?.pictures?.get(partner)) }
             },
             subtitle = t.reading,
-            end = { IconButton(Icons.Settings, t.settings, onSettings) },
+            end = {
+                IconButton(
+                    Icons.Settings,
+                    t.settings,
+                    onSettings,
+                    Modifier.background(Zweisam.colors.muted, CircleShape),
+                )
+            },
         )
         // With a dock, the space behind the phone's bar is the dock's. The keyboard is not.
         val bottom =
@@ -383,17 +398,25 @@ private fun Placeholder(
         Modifier
             .fillMaxWidth(width)
             .height(height.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(Zweisam.colors.muted),
     )
 }
+
+private val emptyShape = RoundedCornerShape(28.dp)
 
 @Composable
 private fun Empty() {
     val t = LocalCopy.current
     Box(Modifier.fillMaxSize(), Alignment.Center) {
         Column(
-            Modifier.widthIn(max = 270.dp).rising().semantics(mergeDescendants = true) {},
+            Modifier
+                .rising()
+                .widthIn(max = 300.dp)
+                .shadow(8.dp, emptyShape)
+                .background(Zweisam.colors.card)
+                .padding(horizontal = 24.dp, vertical = 28.dp)
+                .semantics(mergeDescendants = true) {},
             Arrangement.spacedBy(8.dp),
             Alignment.CenterHorizontally,
         ) {

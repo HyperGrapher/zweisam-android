@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -35,8 +36,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 
 private val sides = WindowInsetsSides.Horizontal
+private val headerShape = RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp)
 
 /** The bar at the top: something before the title, the title, and what else fits behind it. */
 @Composable
@@ -46,12 +49,19 @@ fun Header(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     end: @Composable () -> Unit = {},
-) = Column(modifier.fillMaxWidth().background(Zweisam.colors.card)) {
+) = Box(
+    modifier
+        // Over what scrolls below it, so its shadow falls on that.
+        .zIndex(1f)
+        .fillMaxWidth()
+        .shadow(8.dp, headerShape)
+        .background(Zweisam.colors.card),
+) {
     Row(
         Modifier
             .windowInsetsPadding(WindowInsets.safeDrawing.only(sides + WindowInsetsSides.Top))
             .heightIn(min = 64.dp)
-            .padding(start = 6.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            .padding(start = 6.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -73,7 +83,6 @@ fun Header(
         }
         end()
     }
-    Box(Modifier.fillMaxWidth().height(1.dp).background(Zweisam.colors.border))
 }
 
 /** A page over the conversation: title, back button, and below it what scrolls. */
@@ -83,8 +92,8 @@ fun Page(
     onBack: () -> Unit,
     action: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
-) {
-    Column(Modifier.fillMaxSize().background(Zweisam.colors.background)) {
+) = Wallpaper {
+    Column(Modifier.fillMaxSize()) {
         Header(title, start = { IconButton(Icons.Back, LocalCopy.current.back, onBack) }, end = action)
         Column(
             Modifier
@@ -132,7 +141,7 @@ private fun Note(
 ) = Column(
     Modifier
         .fillMaxWidth()
-        .clip(RoundedCornerShape(14.dp))
+        .clip(RoundedCornerShape(16.dp))
         .background(background)
         .padding(horizontal = 14.dp, vertical = 12.dp)
         .semantics(mergeDescendants = true) { liveRegion = urgency },
@@ -160,6 +169,6 @@ fun ProgressBar(
             .fillMaxWidth(share.coerceIn(0f, 1f))
             .height(10.dp)
             .clip(RoundedCornerShape(5.dp))
-            .background(Zweisam.colors.primary),
+            .background(Zweisam.colors.mine.bar),
     )
 }

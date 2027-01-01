@@ -138,6 +138,13 @@ From the tap on "Bitir" until the text is there, with A4. Burak found on 30 Dece
 
 - Asked for by Burak, for replies such as a lone emoji. The writing box has "Çevirmeden gönder" / "So senden" beside the translate button, and a text without letters (emoji, numbers) just has "Gönder" / "Senden". The server wants a translation, so both fields get the same text, and such a message is shown once and can't be rated. No server change. The web app does the same.
 
+**The web app's second design**
+
+- Asked for by Burak on 1 January 2027: the app has the design the web app got after A6. Colours, wallpaper, bubbles with a tail, the header's ring, pills, cards and the floating writing box. design.md has the new numbers. Still dark only.
+- Different from the web app: the bars for progress and scores get brighter towards their end, and the chosen translator is in the person's colour. Both are easier to see in the dark.
+- The wallpaper is painted once into its own layer, so scrolling only copies it. How smooth that is on the S7 Edge, only the phone can tell.
+- The start screen and the app's icon have the dark background too.
+
 ## Open for Burak
 
 - The A5 phone test in its pull request.

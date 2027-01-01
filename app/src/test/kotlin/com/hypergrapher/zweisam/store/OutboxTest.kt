@@ -17,7 +17,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -72,7 +71,8 @@ class OutboxTest {
         assertEquals(listOf("a"), outbox.left())
         waitUntil { outbox.left().isEmpty() }
         assertEquals(listOf("a", "a"), backend.sent)
-        assertTrue(!outbox.stuck.value)
+        // Cleared just after the message is gone.
+        waitUntil { !outbox.stuck.value }
     }
 
     /** The phone already has A2's database, with messages in it. */
